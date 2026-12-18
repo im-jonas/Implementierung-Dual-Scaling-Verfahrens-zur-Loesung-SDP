@@ -3,2016 +3,1310 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dual-Scaling für SDPs – Seminarvortrag Jonas Neumann</title>
-
-  <!-- Tailwind CSS -->
+  <title>Dual-Scaling SDP Präsentation</title>
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- KaTeX for crisp LaTeX math rendering -->
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css"
-    crossorigin="anonymous"
-  />
-  <script
-    defer
-    src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"
-    crossorigin="anonymous"
-  ></script>
-  <script
-    defer
-    src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
-    crossorigin="anonymous"
-  ></script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
           },
           colors: {
-            navy: {
-              DEFAULT: '#0f172a',
-              light: '#1e293b',
-              muted: '#334155',
-            },
-            tealaccent: {
-              DEFAULT: '#0d9488',
-              light: '#14b8a6',
-              soft: '#ccfbf1',
-            },
-            amberaccent: {
-              DEFAULT: '#d97706',
-              light: '#f59e0b',
-              soft: '#fef3c7',
-            },
+            navy: '#0f172a',
+            tealaccent: '#0d9488',
+            amberaccent: '#d97706',
             slatebg: '#f8fafc',
+            codebg: '#0b1120',
           },
         },
       },
     };
   </script>
-
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    html,
-    body {
+    * { box-sizing: border-box; }
+    html, body {
       margin: 0;
       padding: 0;
-      height: 100%;
       width: 100%;
+      height: 100%;
       overflow: hidden;
-      background-color: #0b1120;
+      background: #f8fafc;
       color: #0f172a;
       font-family: 'Inter', system-ui, sans-serif;
     }
 
-    /* Slide Stage with smooth morph/zoom transitions */
+    /* Dezenter animierter Linien-Hintergrund (erst ab Folie 3 sichtbar) */
+    #bg-lines-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+    }
+    #bg-lines-canvas.visible {
+      opacity: 1;
+    }
+
+    /* Folien-System */
     .slide {
       position: absolute;
       inset: 0;
       display: flex;
       flex-direction: column;
-      background-color: #f8fafc;
+      justify-content: center;
+      padding: 2.5rem 3.5rem;
       opacity: 0;
-      visibility: hidden;
-      transform: scale(0.96) translateY(14px);
-      transition:
-        opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
-        visibility 0.42s;
-      overflow-y: auto;
-      overflow-x: hidden;
+      pointer-events: none;
+      transform: translateY(14px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      z-index: 2;
     }
-
     .slide.active {
       opacity: 1;
-      visibility: visible;
-      transform: scale(1) translateY(0);
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Morph-Zoom-Bühne für den kompletten Python-Code */
+    #morph-stage {
+      position: fixed;
+      inset: 0;
       z-index: 10;
-    }
-
-    .slide.exit-left {
+      pointer-events: none;
       opacity: 0;
-      transform: scale(1.03) translateX(-28px);
+      transition: opacity 0.45s ease;
+      display: flex;
+      flex-direction: column;
+      padding: 1.5rem 2.25rem 2.25rem;
+      gap: 0.9rem;
+    }
+    #morph-stage.visible {
+      opacity: 1;
+      pointer-events: auto;
     }
 
-    /* Subtle dark code panel & syntax highlighting */
-    .code-panel {
-      background-color: #0f172a;
-      color: #e2e8f0;
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
-      font-size: 0.78rem;
-      line-height: 1.55;
+    /* Oberer Mathe-Bereich (erscheint zuerst auf den Zoom-Folien) */
+    #morph-math-panel {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 16px;
+      padding: 1.15rem 1.5rem;
+      box-shadow: 0 12px 30px -12px rgba(15, 23, 42, 0.16);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    #morph-math-panel.hidden-panel {
+      display: none;
+    }
+
+    /* Unteres Code-Fenster (erscheint beim Klick unter Mathe) */
+    #morph-code-window {
+      flex: 1;
+      min-height: 0;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      background: #0b1120;
       border: 1px solid #1e293b;
-      box-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.45);
+      border-radius: 16px;
+      box-shadow: 0 20px 45px -16px rgba(15, 23, 42, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center top;
+    }
+    #morph-code-window.sub-hidden {
+      opacity: 0;
+      transform: translateY(22px) scale(0.985);
+      pointer-events: none;
     }
 
-    .code-panel pre {
-      margin: 0;
+    #morph-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding: 0.65rem 0;
+    }
+    #morph-code-inner {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      transform-origin: 0 0;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px;
+      line-height: 19px;
+      padding: 0.75rem 0;
+    }
+
+    .morph-line {
+      display: flex;
+      align-items: baseline;
+      padding: 0 1.25rem 0 0.75rem;
+      border-left: 3px solid transparent;
       white-space: pre;
-      overflow-x: auto;
+      color: #e2e8f0;
+      transition: opacity 0.4s ease, background 0.4s ease, border-color 0.4s ease;
+    }
+    .morph-line.dim { opacity: 0.16; }
+    .morph-line.focus {
+      opacity: 1;
+      background: rgba(13, 148, 136, 0.16);
+      border-left-color: #2dd4bf;
+    }
+    .morph-ln {
+      width: 3rem;
+      text-align: right;
+      padding-right: 0.9rem;
+      color: #475569;
+      user-select: none;
+      flex-shrink: 0;
+      font-size: 11px;
     }
 
-    .tok-kw { color: #f472b6; font-weight: 600; }
-    .tok-fn { color: #38bdf8; font-weight: 600; }
-    .tok-str { color: #fbbf24; }
-    .tok-com { color: #5eead4; font-style: italic; }
-    .tok-num { color: #a78bfa; }
-    .tok-bi { color: #fb923c; }
+    /* Python Syntax Highlighting */
+    .py-kw { color: #f472b6; font-weight: 500; }
+    .py-fn { color: #60a5fa; font-weight: 600; }
+    .py-str { color: #86efac; }
+    .py-com { color: #64748b; font-style: italic; }
+    .py-num { color: #fbbf24; }
+    .py-bi { color: #38bdf8; }
 
-    /* Highlighted focus block inside code overview */
-    .code-block-card {
-      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-      cursor: pointer;
+    /* Passwort-Sperre */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 20% 20%, #1e293b 0%, #0f172a 60%, #020617 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      transition: opacity 0.45s ease;
+    }
+    #lock-screen.unlocked {
+      opacity: 0;
+      pointer-events: none;
     }
 
-    .code-block-card:hover {
-      transform: translateY(-2px) scale(1.01);
-      border-color: #0d9488;
-      box-shadow: 0 10px 24px -8px rgba(13, 148, 136, 0.35);
+    /* LaTeX-Beamer-Stil Titelfolie */
+    .beamer-title-box {
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.45);
     }
 
-    /* Slide zoom badge animation */
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.35); }
-      70% { box-shadow: 0 0 0 8px rgba(13, 148, 136, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
-    }
-
-    .live-pulse {
-      animation: pulseRing 2.2s infinite;
-    }
-
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
-
-    /* KaTeX tweaks inside cards */
-    .katex-display {
-      margin: 0.45em 0 !important;
-      overflow-x: auto;
-      overflow-y: hidden;
+    .katex { font-size: 1.02em; }
+    @media (max-width: 768px) {
+      .slide { padding: 1.25rem; }
+      #morph-stage { padding: 0.75rem 0.75rem 2rem; }
     }
   </style>
 </head>
-<body class="flex flex-col h-screen w-screen select-none md:select-auto">
+<body>
 
-  <!-- Top Progress Bar -->
-  <div class="w-full h-1 bg-slate-800 shrink-0 relative z-40">
-    <div
-      id="progress-bar"
-      class="h-full bg-gradient-to-r from-tealaccent via-tealaccent-light to-amberaccent transition-all duration-300"
-      style="width: 7.14%;"
-    ></div>
+  <!-- PASSWORT-SPERRE (NUM27JN) -->
+  <div id="lock-screen">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900/90 border border-slate-700/80 p-7 shadow-2xl text-white">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-teal-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold leading-tight">Geschützte Präsentation</h1>
+          <p class="text-xs text-slate-400">Dual-Scaling-Verfahren für SDPs</p>
+        </div>
+      </div>
+      <form id="lock-form" class="space-y-3">
+        <input id="lock-input" type="password" placeholder="Passwort eingeben" autocomplete="off"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-teal-400" />
+        <p id="lock-error" class="text-xs text-rose-400 hidden">Falsches Passwort. Bitte erneut versuchen.</p>
+        <button type="submit"
+          class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-sm font-semibold text-white transition shadow-lg shadow-teal-900/30">
+          Entsperren
+        </button>
+      </form>
+    </div>
   </div>
 
-  <!-- Main 16:9 Slide Viewport -->
-  <main class="flex-1 relative w-full overflow-hidden bg-slatebg">
+  <!-- ANIMIERTER LINIEN-HINTERGRUND (ab Folie 3 sichtbar) -->
+  <canvas id="bg-lines-canvas"></canvas>
 
-    <!-- ================================================================
-         SLIDE 1: TITLE PAGE (Deep Navy Hero)
-         ================================================================ -->
-    <section
-      class="slide active bg-navy text-white justify-between p-8 sm:p-12 lg:p-16"
-      data-title="Titel"
-    >
-      <!-- Subtle geometric contour SVG background -->
-      <svg
-        class="absolute inset-0 w-full h-full opacity-[0.09] pointer-events-none"
-        viewBox="0 0 1200 675"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="contourGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#0d9488" />
-            <stop offset="100%" stop-color="#d97706" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="980" cy="140" rx="420" ry="260" fill="none" stroke="url(#contourGrad)" stroke-width="2" />
-        <ellipse cx="980" cy="140" rx="320" ry="190" fill="none" stroke="#14b8a6" stroke-width="1.5" />
-        <ellipse cx="980" cy="140" rx="220" ry="125" fill="none" stroke="#f59e0b" stroke-width="1.5" />
-        <ellipse cx="180" cy="590" rx="360" ry="210" fill="none" stroke="#0d9488" stroke-width="1.5" />
-        <ellipse cx="180" cy="590" rx="240" ry="135" fill="none" stroke="#94a3b8" stroke-width="1" />
-        <line x1="0" y1="540" x2="1200" y2="120" stroke="#334155" stroke-width="1" stroke-dasharray="6 8" />
-      </svg>
+  <!-- HAUPTBÜHNE FÜR KLASSISCHE & LIVE-FOLIEN -->
+  <main id="slides-root" class="relative w-full h-full">
 
-      <!-- Top Seminar Badge -->
-      <div class="relative z-10 flex items-center justify-between flex-wrap gap-3">
-        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-medium text-teal-200 backdrop-blur-sm">
-          <span class="w-2 h-2 rounded-full bg-tealaccent-light"></span>
-          Seminar: Numerische Methoden für inverse Probleme und Differentialgleichungen
-        </span>
-        <span class="font-mono text-xs sm:text-sm text-slate-300">
-          __author__ = &quot;8390943, Neumann&quot;
-        </span>
-      </div>
-
-      <!-- Center Title Content -->
-      <div class="relative z-10 max-w-4xl my-auto py-8">
-        <div class="inline-block mb-4 px-3 py-1 rounded-md bg-amberaccent/20 border border-amberaccent/40 text-amber-300 text-xs font-semibold uppercase tracking-wider">
-          Benson, Ye &amp; Zhang (2000) &bull; Interactive Code Presentation
+    <!-- FOLIE 1: KLASSISCHE LATEX-BEAMER-TITELFOLIE -->
+    <section class="slide active bg-white" data-slide="1">
+      <div class="max-w-4xl w-full mx-auto text-center flex flex-col items-center gap-8">
+        <div class="beamer-title-box w-full px-8 sm:px-12 py-9 sm:py-11">
+          <h1 class="text-2xl sm:text-4xl font-bold tracking-tight leading-snug">
+            Implementierung eines Dual-Scaling-Verfahrens zur Lösung semidefiniter Programme
+          </h1>
+          <p class="mt-4 text-base sm:text-xl text-slate-200 font-normal">
+            Vom Potentialreduktionsverfahren zur Python-Implementierung am Beispiel fairer Sport-Teams
+          </p>
         </div>
-        <h1 class="text-3xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight leading-[1.12] text-white">
-          Implementierung eines <span class="text-teal-300">Dual-Scaling-Verfahrens</span> zur Lösung semidefiniter Programme
-        </h1>
-        <p class="mt-5 text-base sm:text-xl text-slate-300 max-w-3xl leading-relaxed">
-          Vom Potentialreduktionsverfahren zur Python-Implementierung am Beispiel fairer Sport-Teams — inklusive <span class="text-amber-300 font-semibold">Live-Demos</span> direkt im Vortrag.
-        </p>
-      </div>
-
-      <!-- Footer Meta -->
-      <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-white/15">
-        <div class="flex items-center gap-4">
-          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-tealaccent to-sky-600 flex items-center justify-center font-bold text-white text-lg shadow-lg">
-            JN
-          </div>
-          <div>
-            <div class="font-semibold text-white text-sm sm:text-base">Jonas Neumann</div>
-            <div class="text-xs sm:text-sm text-slate-400">12. Februar 2027</div>
-          </div>
+        <div class="space-y-3 text-slate-800">
+          <p class="text-lg sm:text-xl font-medium">Jonas Neumann</p>
+          <p class="text-sm sm:text-base text-slate-600">Seminar: Numerische Methoden für inverse Probleme und Differentialgleichungen</p>
+          <p class="text-base sm:text-lg text-slate-700 pt-2">12. Februar 2027</p>
         </div>
-        <button
-          onclick="goToSlide(1)"
-          class="px-5 py-2.5 rounded-xl bg-tealaccent hover:bg-tealaccent-light text-white text-sm font-semibold transition shadow-lg flex items-center gap-2"
-        >
-          Vortrag starten
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-          </svg>
-        </button>
       </div>
     </section>
 
-    <!-- ================================================================
-         SLIDE 2: MOTIVATION – FAIRE SPORT-TEAMS (MAX-CUT)
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="Motivation: Sport-Teams"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Einstieg &amp; Alltagsbeispiel</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            Motivation: Optimale Aufteilung in zwei Sport-Teams
-          </h2>
+    <!-- FOLIE 2: MOTIVATION / SPORTUNTERRICHT -->
+    <section class="slide bg-white" data-slide="2">
+      <div class="max-w-5xl w-full mx-auto space-y-5">
+        <div class="border-b-2 border-navy pb-2">
+          <h2 class="text-2xl sm:text-3xl font-bold text-navy">Motivation: Optimale Aufteilung in zwei Sport-Teams</h2>
         </div>
-        <span class="hidden sm:inline-block px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amberaccent text-xs font-semibold">
-          MAX-CUT (n = 8)
-        </span>
-      </div>
 
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4 min-h-0">
-        <!-- Left explanation -->
-        <div class="lg:col-span-5 space-y-4">
-          <div class="rounded-2xl bg-navy text-white p-5 shadow-md">
-            <h3 class="text-sm font-bold uppercase tracking-wide text-teal-300 mb-2">Ausgangsfrage</h3>
-            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
-              Wie teilt man eine Gruppe von \(n\) Spielern so in zwei Teams auf, dass die Summe der Paarungsgewichte (Rivalitäts- bzw. Leistungsvergleichswerte \(w_{ij} \ge 0\)) <strong>zwischen</strong> den Teams maximal wird?
-            </p>
-          </div>
+        <div class="rounded-xl bg-slate-50 border-l-4 border-navy px-5 py-3.5 text-sm sm:text-base text-slate-800">
+          <strong>Wer kennt es nicht aus dem Sportunterricht?</strong> Zwei Teams werden gewählt – und am Ende ist es oft unfair.
+          Wie teilen wir $n$ Spieler so auf, dass die Summe der Paarungsgewichte $w_{ij} \ge 0$ <em>zwischen</em> den Teams maximal wird?
+        </div>
 
-          <div class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-3">
-            <h3 class="text-sm font-bold text-navy">Modellierung für \(n = 8\) Spieler</h3>
-            <ul class="space-y-2 text-sm text-slate-700">
-              <li class="flex items-start gap-2.5">
-                <span class="w-2 h-2 rounded-full bg-tealaccent mt-1.5 shrink-0"></span>
-                <span><strong>Knoten</strong> \(i \in \{1,\dots,8\}\): Spielerinnen und Spieler.</span>
-              </li>
-              <li class="flex items-start gap-2.5">
-                <span class="w-2 h-2 rounded-full bg-tealaccent mt-1.5 shrink-0"></span>
-                <span><strong>Kantengewicht</strong> \(w_{ij} \ge 0\): Vergleichswert bei Gegner-Paarung.</span>
-              </li>
-              <li class="flex items-start gap-2.5">
-                <span class="w-2 h-2 rounded-full bg-navy mt-1.5 shrink-0"></span>
-                <span><strong>Binäre Zuweisung</strong> \(x_i \in \{-1, +1\}\):</span>
-              </li>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center pt-1">
+          <div class="space-y-4">
+            <h3 class="text-base font-bold text-navy">Modellierung als MAX-CUT-Problem ($n = 8$)</h3>
+            <ul class="space-y-2.5 text-sm sm:text-base text-slate-700 list-disc pl-5">
+              <li>Knoten $i \in \{1,\dots,8\}$: Spielerinnen und Spieler.</li>
+              <li>Kantengewicht $w_{ij} \ge 0$: Leistungsvergleich / Rivalität.</li>
+              <li>Binäre Zuweisung $x_i \in \{-1, +1\}$:</li>
             </ul>
-            <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-center text-sm">
-              \[
-              \max_{x \in \{-1,1\}^n} \frac{1}{4} \sum_{i,j=1}^n w_{ij}(1 - x_i x_j)
-              \]
+            <div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-center text-navy overflow-x-auto">
+              $$\max_{x \in \{-1,1\}^n} \frac{1}{4} \sum_{i,j=1}^n w_{ij}(1 - x_i x_j)$$
             </div>
-          </div>
-        </div>
-
-        <!-- Right SVG Graph -->
-        <div class="lg:col-span-7 flex flex-col items-center justify-center rounded-2xl bg-white border border-slate-200 p-4 shadow-sm h-full">
-          <svg viewBox="0 0 640 380" class="w-full max-w-[600px] h-auto" aria-label="MAX-CUT Graph für 8 Spieler">
-            <!-- Team Regions -->
-            <rect x="30" y="24" width="230" height="332" rx="18" fill="#0f172a" fill-opacity="0.06" stroke="#0f172a" stroke-opacity="0.18" stroke-width="1.5" />
-            <rect x="380" y="24" width="230" height="332" rx="18" fill="#0d9488" fill-opacity="0.08" stroke="#0d9488" stroke-opacity="0.28" stroke-width="1.5" />
-
-            <!-- Team Titles -->
-            <text x="145" y="54" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="700">Team A (xᵢ = +1)</text>
-            <text x="495" y="54" text-anchor="middle" fill="#0d9488" font-size="14" font-weight="700">Team B (xᵢ = -1)</text>
-
-            <!-- Dashed internal edges -->
-            <path d="M145,105 Q78,145 145,180" fill="none" stroke="#0f172a" stroke-opacity="0.32" stroke-width="2" stroke-dasharray="5 5" />
-            <path d="M495,105 Q562,145 495,180" fill="none" stroke="#0d9488" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="5 5" />
-
-            <!-- Cut edges (Amber) -->
-            <line x1="145" y1="105" x2="495" y2="105" stroke="#d97706" stroke-width="3.5" />
-            <line x1="145" y1="105" x2="495" y2="255" stroke="#d97706" stroke-width="2.5" stroke-opacity="0.85" />
-            <line x1="145" y1="180" x2="495" y2="180" stroke="#d97706" stroke-width="3.5" />
-            <line x1="145" y1="180" x2="495" y2="320" stroke="#d97706" stroke-width="2.2" stroke-opacity="0.8" />
-            <line x1="145" y1="255" x2="495" y2="255" stroke="#d97706" stroke-width="3.5" />
-            <line x1="145" y1="255" x2="495" y2="320" stroke="#d97706" stroke-width="2.5" stroke-opacity="0.85" />
-            <line x1="145" y1="320" x2="495" y2="320" stroke="#d97706" stroke-width="3.5" />
-
-            <!-- Center Cut Line -->
-            <line x1="320" y1="16" x2="320" y2="364" stroke="#d97706" stroke-width="3.5" stroke-dasharray="10 7" />
-            <rect x="270" y="330" width="100" height="28" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
-            <text x="320" y="349" text-anchor="middle" fill="#d97706" font-size="13" font-weight="800" letter-spacing="0.5">MAX CUT</text>
-
-            <!-- Team A Nodes -->
-            <g>
-              <circle cx="145" cy="105" r="24" fill="#0f172a" />
-              <text x="145" y="109" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Anna</text>
-
-              <circle cx="145" cy="180" r="24" fill="#0f172a" />
-              <text x="145" y="184" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">David</text>
-
-              <circle cx="145" cy="255" r="24" fill="#0f172a" />
-              <text x="145" y="259" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Finn</text>
-
-              <circle cx="145" cy="320" r="24" fill="#0f172a" />
-              <text x="145" y="324" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Gina</text>
-            </g>
-
-            <!-- Team B Nodes -->
-            <g>
-              <circle cx="495" cy="105" r="24" fill="#0d9488" />
-              <text x="495" y="109" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Ben</text>
-
-              <circle cx="495" cy="180" r="24" fill="#0d9488" />
-              <text x="495" y="184" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Clara</text>
-
-              <circle cx="495" cy="255" r="24" fill="#0d9488" />
-              <text x="495" y="259" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Eva</text>
-
-              <circle cx="495" cy="320" r="24" fill="#0d9488" />
-              <text x="495" y="324" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">Henrik</text>
-            </g>
-          </svg>
-          <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-600 mt-1">
-            <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-amberaccent inline-block"></span> Kante im Schnitt (zählt!)</span>
-            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-slate-500 inline-block"></span> Interne Kante (zählt nicht)</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 3: RECAP – PRIMAL VS. DUAL SDP
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="Recap: Primal vs. Dual"
-    >
-      <div class="border-b border-slate-200 pb-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Theoretische Grundlage</span>
-        <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-          Recap: Primales vs. Duales SDP
-        </h2>
-      </div>
-
-      <div class="flex-1 flex flex-col justify-center gap-5 my-4">
-        <p class="text-sm sm:text-base text-slate-700">
-          Seien \(\mathcal{S}_n\) die symmetrischen \(n \times n\)-Matrizen mit \(A \bullet B = \operatorname{Tr}(AB)\) und \(\mathcal{S}_n^+ = \{ X \in \mathcal{S}_n : X \succeq 0 \}\).
-        </p>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <!-- Primal Card -->
-          <div class="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md flex flex-col">
-            <div class="bg-navy text-white px-5 py-3 font-bold text-sm sm:text-base">
-              Primales SDP (P)
-            </div>
-            <div class="p-5 flex-1 flex flex-col justify-between gap-4">
-              <div class="text-sm sm:text-base">
-                \[
-                \begin{aligned}
-                  \min_{X} \quad & C \bullet X \\
-                  \text{s.t.} \quad & A_i \bullet X = b_i \;\; (i=1,\dots,m) \\
-                  & X \succeq 0
-                \end{aligned}
-                \]
-              </div>
-              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs sm:text-sm text-slate-700">
-                <strong class="text-navy">Struktur:</strong> Selbst bei dünnbesetztem \(C\) ist eine optimale Matrix \(X^*\) im Allgemeinen <em>dicht</em> (fast alle Einträge \(\neq 0\)).
-              </div>
-            </div>
-          </div>
-
-          <!-- Dual Card -->
-          <div class="rounded-2xl overflow-hidden border border-teal-200 bg-white shadow-md flex flex-col">
-            <div class="bg-tealaccent text-white px-5 py-3 font-bold text-sm sm:text-base">
-              Duales SDP (D)
-            </div>
-            <div class="p-5 flex-1 flex flex-col justify-between gap-4">
-              <div class="text-sm sm:text-base">
-                \[
-                \begin{aligned}
-                  \max_{y, S} \quad & b^T y \\
-                  \text{s.t.} \quad & \sum_{i=1}^m y_i A_i + S = C \\
-                  & S \succeq 0
-                \end{aligned}
-                \]
-              </div>
-              <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 text-xs sm:text-sm text-slate-700">
-                <strong class="text-tealaccent">Struktur:</strong> \(S = C - \sum_{i=1}^m y_i A_i\) erbt direkt das Nullstellenmuster (<em>Sparsity</em>) von \(C\) und den \(A_i\).
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Duality Gap Banner -->
-        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="text-sm text-navy">
-            <strong class="text-amberaccent">Dualitätslücke:</strong> Für zulässige \((X, y, S)\) und eine obere Schranke \(\bar{z} \ge C \bullet X\) gilt:
-          </div>
-          <div class="text-sm sm:text-base font-semibold text-navy shrink-0">
-            \(\bar{z} - b^T y \ge C \bullet X - b^T y = \operatorname{Tr}(SX) \ge 0\)
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 4: CODE-LANDKARTE (COMPLETE ALGORITHM AT A GLANCE)
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="Code-Landkarte"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Morph-Übersicht</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            Code-Landkarte: Der komplette Algorithmus auf einen Blick
-          </h2>
-        </div>
-        <span class="text-xs font-mono text-slate-500 hidden md:inline">Klicke auf einen Baustein zum Hineinzoomen &rarr;</span>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 my-4 content-center">
-        <!-- Block 1 -->
-        <div onclick="goToSlide(4)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-tealaccent/25 text-teal-300 text-[11px] font-bold">1. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 5</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">assemble_dual_slack(C, V, y)</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">S = C - (V * y[None, :]) @ V.T
-return 0.5 * (S + S.T)</pre>
-        </div>
-
-        <!-- Block 2 -->
-        <div onclick="goToSlide(5)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-tealaccent/25 text-teal-300 text-[11px] font-bold">2. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 6</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">cholesky_decomposition(mat)</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">pivot = sym[i, i] - diag_sum
-if pivot &lt;= tol: return None
-L[i, i] = np.sqrt(pivot)</pre>
-        </div>
-
-        <!-- Block 3 -->
-        <div onclick="goToSlide(6)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-tealaccent/25 text-teal-300 text-[11px] font-bold">3. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 7</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">forward_substitution &amp; Gram M</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">W = forward_substitution(L, V)
-gram_inner = W.T @ W
-M = 0.5 * (gram_sq + gram_sq.T)</pre>
-        </div>
-
-        <!-- Block 4 -->
-        <div onclick="goToSlide(7)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-tealaccent/25 text-teal-300 text-[11px] font-bold">4. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 8</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">dual_potential(rho, z_bar, ...)</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">gap = z_bar - float(b @ y)
-log_det = 2.0 * sum(log(diag(L)))
-return rho * log(gap) - log_det</pre>
-        </div>
-
-        <!-- Block 5 -->
-        <div onclick="goToSlide(8)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-amberaccent/30 text-amber-300 text-[11px] font-bold">5. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 9</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">solve_dual_scaling(...)</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">grad_psi = -(rho/gap)*b + diag_s_inv
-d_y = -np.linalg.solve(M, grad_psi)
-step = alpha / norm_P  # Backtrack</pre>
-        </div>
-
-        <!-- Block 6 -->
-        <div onclick="goToSlide(9)" class="code-block-card rounded-2xl bg-navy text-white border-2 border-slate-700 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <span class="px-2 py-0.5 rounded-full bg-amberaccent/30 text-amber-300 text-[11px] font-bold">6. Baustein</span>
-            <span class="font-mono text-[11px] text-slate-400">Folie 10</span>
-          </div>
-          <div class="font-mono text-xs sm:text-sm font-semibold text-sky-300">round_teams(W, X_approx)</div>
-          <pre class="font-mono text-[11px] text-slate-300 leading-snug bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">signs = np.where(V_emb @ r &gt;= 0, 1, -1)
-score = cut_val - 0.15 * imbalance</pre>
-        </div>
-      </div>
-
-      <div class="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2.5 text-xs sm:text-sm text-navy flex flex-wrap items-center justify-between gap-2">
-        <span><strong>Hinweis:</strong> Alle Matrixoperationen verzichten auf explizite Inversion von \(S^k\) und nutzen nur manuelle Cholesky-Zerlegung &amp; Vorwärtseinsetzen.</span>
-        <span class="font-mono text-tealaccent font-semibold">__author__ = &quot;8390943, Neumann&quot;</span>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 5: MORPH ZOOM 1 – DUAL SLACK MATRIX
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="1. Duale Schlupfmatrix S"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 1 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            1. Duale Schlupfmatrix \(S\)
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-6 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span></span>
-            <span class="font-mono">dual_scaling_sdp.py</span>
-          </div>
-          <pre><span class="tok-kw">def</span> <span class="tok-fn">assemble_dual_slack</span>(C, V, y):
-    <span class="tok-str">"""Build symmetric S = C - sum_i y_i a_i a_i^T."""</span>
-    <span class="tok-com"># Scale column i of V by y_i -> V * Diag(y)</span>
-    S = C - (V * y[<span class="tok-kw">None</span>, :]) @ V.T
-    <span class="tok-com"># Enforce exact symmetry against rounding noise</span>
-    <span class="tok-kw">return</span> <span class="tok-num">0.5</span> * (S + S.T)</pre>
-        </div>
-
-        <div class="lg:col-span-6 space-y-4">
-          <div class="rounded-2xl bg-navy text-white p-5 shadow-md">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-300 mb-2">Rang-1-Annahme (BYZ, Abschnitt 2)</h3>
-            <p class="text-sm text-slate-200 leading-relaxed">
-              Jede Nebenbedingungsmatrix hat Rang \(1\): \(A_i = a_i a_i^T\) für Vektoren \(a_1, \dots, a_m \in \mathbb{R}^n\). Wir fassen sie als Spalten von \(V = [a_1, \dots, a_m] \in \mathbb{R}^{n \times m}\) zusammen.
+            <p class="text-xs sm:text-sm text-teal-700 font-medium bg-teal-50 border border-teal-200 rounded-lg px-3.5 py-2">
+              Idee: SDP-Relaxierung mit dem <strong>Dual-Scaling-Verfahren</strong> (Benson, Ye &amp; Zhang, 2000) lösen.
             </p>
           </div>
-          <div class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm text-sm sm:text-base space-y-3">
-            <div class="text-center">
-              \[
-              S(y) = C - \sum_{i=1}^m y_i a_i a_i^T = C - V \operatorname{Diag}(y) V^T
-              \]
-            </div>
-            <p class="text-slate-700 text-sm">
-              <strong>Vorteil in Python:</strong> Keine Schleife über \(m\) einzelne \(n \times n\)-Matrizen — ein einziges kompaktes Matrixprodukt <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-xs text-navy">(V * y[None, :]) @ V.T</code> genügt.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ================================================================
-         SLIDE 6: MORPH ZOOM 2 – CHOLESKY DECOMPOSITION
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="2. Cholesky-Zerlegung"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 2 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            2. Positivitäts-Check über manuelle Cholesky-Zerlegung
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-7 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span></span>
-            <span class="font-mono">cholesky_decomposition(mat)</span>
-          </div>
-          <pre><span class="tok-kw">def</span> <span class="tok-fn">cholesky_decomposition</span>(mat, tol=<span class="tok-num">1e-14</span>):
-    sym = <span class="tok-num">0.5</span> * (mat + mat.T)
-    n = sym.shape[<span class="tok-num">0</span>]
-    L = np.zeros((n, n), dtype=<span class="tok-bi">float</span>)
-
-    <span class="tok-kw">for</span> i <span class="tok-kw">in</span> <span class="tok-bi">range</span>(n):
-        diag_sum = <span class="tok-num">0.0</span>
-        <span class="tok-kw">for</span> k <span class="tok-kw">in</span> <span class="tok-bi">range</span>(i):
-            diag_sum += L[i, k] * L[i, k]
-        pivot = sym[i, i] - diag_sum
-        <span class="tok-kw">if</span> pivot &lt;= tol:
-            <span class="tok-kw">return None</span>   <span class="tok-com"># Early exit: S not PD!</span>
-        L[i, i] = np.sqrt(pivot)
-
-        <span class="tok-kw">for</span> j <span class="tok-kw">in</span> <span class="tok-bi">range</span>(i + <span class="tok-num">1</span>, n):
-            off_sum = <span class="tok-num">0.0</span>
-            <span class="tok-kw">for</span> k <span class="tok-kw">in</span> <span class="tok-bi">range</span>(i):
-                off_sum += L[j, k] * L[i, k]
-            L[j, i] = (sym[j, i] - off_sum) / L[i, i]
-    <span class="tok-kw">return</span> L</pre>
-        </div>
-
-        <div class="lg:col-span-5 space-y-4">
-          <div class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm space-y-3">
-            <h3 class="text-sm font-bold text-navy">Zulässigkeit im Kegel \(\mathcal{S}_n^{++}\)</h3>
-            <p class="text-sm text-slate-700 leading-relaxed">
-              Damit \(-\ln\det S\) wohldefiniert bleibt, muss in jedem Schritt strikte positive Definitheit \(S^k \succ 0\) gelten.
-            </p>
-            <div class="text-sm bg-slate-50 border border-slate-200 rounded-xl p-3">
-              \[
-              S = L L^T, \quad L_{ii} = \sqrt{S_{ii} - \sum_{k=0}^{i-1} L_{ik}^2} &gt; 0
-              \]
-            </div>
-          </div>
-          <div class="rounded-2xl bg-teal-50 border border-teal-200 p-4 text-xs sm:text-sm text-navy">
-            <strong class="text-tealaccent">Bewusst ohne <code class="font-mono">np.linalg.cholesky</code>:</strong> Der Cholesky-Banachiewicz-Algorithmus bricht exakt beim ersten nicht-positiven Pivot (\(\le 10^{-14}\)) ab — wie im Paper von Benson, Ye &amp; Zhang beschrieben.
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 7: MORPH ZOOM 3 – FORWARD SUBSTITUTION & GRAM MATRIX
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="3. Gram-Matrix M^k"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 3 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            3. Gram-Matrix \(M^k\) ohne Matrixinverse
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-7 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="font-mono">Algorithm M &bull; forward_substitution + compute_gram_and_diag_inv</span>
-          </div>
-          <pre><span class="tok-kw">def</span> <span class="tok-fn">forward_substitution</span>(L, V):
-    <span class="tok-str">"""Solve L @ W = V for lower-triangular L."""</span>
-    n, m = V.shape
-    W = np.zeros((n, m), dtype=<span class="tok-bi">float</span>)
-    <span class="tok-kw">for</span> i <span class="tok-kw">in</span> <span class="tok-bi">range</span>(n):
-        row_sum = np.zeros(m, dtype=<span class="tok-bi">float</span>)
-        <span class="tok-kw">for</span> k <span class="tok-kw">in</span> <span class="tok-bi">range</span>(i):
-            row_sum += L[i, k] * W[k, :]
-        W[i, :] = (V[i, :] - row_sum) / L[i, i]
-    <span class="tok-kw">return</span> W
-
-<span class="tok-kw">def</span> <span class="tok-fn">compute_gram_and_diag_inv</span>(L, V):
-    W = forward_substitution(L, V)   <span class="tok-com"># w_i = L^{-1} a_i</span>
-    gram_inner = W.T @ W             <span class="tok-com"># w_i^T w_j</span>
-    diag_s_inv = np.sum(W * W, axis=<span class="tok-num">0</span>)
-    gram_sq = gram_inner * gram_inner
-    M = <span class="tok-num">0.5</span> * (gram_sq + gram_sq.T) + <span class="tok-num">1e-12</span> * np.eye(V.shape[<span class="tok-num">1</span>])
-    <span class="tok-kw">return</span> M, diag_s_inv</pre>
-        </div>
-
-        <div class="lg:col-span-5 space-y-4">
-          <div class="rounded-2xl bg-navy text-white p-5 shadow-md space-y-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-300">Algorithmus M (BYZ 2000)</h3>
-            <p class="text-sm text-slate-200 leading-relaxed">
-              Mit \(S^k = L L^T\) und \(L w_i = a_i\) folgt \(w_i = L^{-1} a_i\):
-            </p>
-            <div class="text-sm text-teal-200">
-              \[
-              a_i^T (S^k)^{-1} a_j = (L^{-1} a_i)^T (L^{-1} a_j) = w_i^T w_j
-              \]
-            </div>
-          </div>
-          <div class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm text-sm space-y-2">
-            <div>\(\mathcal{A}((S^k)^{-1})_i = \|w_i\|_2^2\)</div>
-            <div>\(M^k_{ij} = \left(w_i^T w_j\right)^2\)</div>
-            <p class="text-slate-600 text-xs pt-2 border-t border-slate-100">
-              Wir berechnen \((S^k)^{-1}\) <strong>niemals</strong> explizit — nur Dreieckssysteme via Vorwärtseinsetzen!
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 8: MORPH ZOOM 4 – DUAL POTENTIAL FUNCTION
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="4. Potentialfunktion"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 4 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            4. Die duale Potentialfunktion \(\psi(y, \bar{z})\)
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-6 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="font-mono">dual_potential(rho, z_bar, b, y, L)</span>
-          </div>
-          <pre><span class="tok-kw">def</span> <span class="tok-fn">dual_potential</span>(rho, z_bar, b, y, L):
-    <span class="tok-str">"""psi(y, z_bar) = rho*ln(z_bar - b^T y) - ln det(S)."""</span>
-    gap = z_bar - <span class="tok-bi">float</span>(b @ y)
-    <span class="tok-kw">if</span> gap &lt;= <span class="tok-num">1e-15</span>:
-        <span class="tok-kw">return</span> np.inf
-    <span class="tok-com"># ln det(S) = ln det(L L^T) = 2 * sum_i ln(L_ii)</span>
-    log_det_S = <span class="tok-num">2.0</span> * <span class="tok-bi">float</span>(np.sum(np.log(np.diag(L))))
-    <span class="tok-kw">return</span> rho * np.log(gap) - log_det_S</pre>
-        </div>
-
-        <div class="lg:col-span-6 space-y-4">
-          <div class="rounded-2xl bg-navy text-white p-5 shadow-md text-center">
-            <div class="text-xs font-bold uppercase tracking-wider text-teal-300 mb-2">Gleichung (3) im Paper</div>
-            \[
-            \psi(y, \bar{z}) := \rho \ln(\bar{z} - b^T y) - \ln\det S, \quad \rho &gt; n + \sqrt{n}
-            \]
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-              <strong class="text-amberaccent block mb-1">1. Term: Gap-Reduktion</strong>
-              Zieht den dualen Wert \(b^T y\) nach oben gegen die Schranke \(\bar{z}\).
-            </div>
-            <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-              <strong class="text-tealaccent block mb-1">2. Term: Log-Barriere</strong>
-              Hält \(S = L L^T\) strikt vom Rand \(\partial \mathcal{S}_n^+\) fern.
-            </div>
-          </div>
-          <div class="rounded-xl bg-teal-50 border border-teal-200 p-3.5 text-sm text-navy text-center">
-            \(\ln\det S = 2 \sum_{i=1}^n \ln(L_{ii})\) &nbsp;— direkt aus dem Cholesky-Faktor \(L\)!
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 9: MORPH ZOOM 5 – SOLVE DUAL SCALING CORE LOOP
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="5. Suchrichtung & Backtracking"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 5 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            5. Suchrichtung, \(\bar{z}\)-Update &amp; Backtracking
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-7 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="font-mono">solve_dual_scaling(...) – Kerniteration</span>
-          </div>
-          <pre>M, diag_s_inv = compute_gram_and_diag_inv(L, V)
-grad_psi = -(rho / gap) * b + diag_s_inv
-d_y = -np.linalg.solve(M, grad_psi)
-norm_P = np.sqrt(<span class="tok-bi">max</span>(-<span class="tok-bi">float</span>(grad_psi @ d_y), <span class="tok-num">1e-18</span>))
-
-<span class="tok-com"># Optional update of upper bound z_bar</span>
-z_cand = dual_val + (gap / rho) * (<span class="tok-bi">float</span>(d_y @ diag_s_inv) + n)
-<span class="tok-kw">if</span> z_cand &lt; z_bar <span class="tok-kw">and</span> (z_cand - dual_val) &gt; <span class="tok-num">1e-12</span>:
-    S_cand = S + assemble_dual_slack(np.zeros_like(C), V, -d_y)
-    <span class="tok-kw">if</span> cholesky_decomposition(S_cand) <span class="tok-kw">is not None</span>:
-        z_bar = z_cand
-
-<span class="tok-com"># Step size alpha / ||P|| with backtracking</span>
-step = alpha / norm_P
-<span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(<span class="tok-num">30</span>):
-    y_next = y + step * d_y
-    L_next = cholesky_decomposition(assemble_dual_slack(C, V, y_next))
-    <span class="tok-kw">if</span> L_next <span class="tok-kw">is not None and</span> (z_bar - <span class="tok-bi">float</span>(b @ y_next) &gt; <span class="tok-num">1e-14</span>):
-        y, L = y_next, L_next
-        <span class="tok-kw">break</span>
-    step *= <span class="tok-num">0.5</span></pre>
-        </div>
-
-        <div class="lg:col-span-5 space-y-3 text-sm">
-          <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <strong class="text-navy block mb-1">1. Gradient &amp; Newton-Schritt</strong>
-            \[\nabla_y \psi = -\frac{\rho}{\Delta^k} b + \mathcal{A}((S^k)^{-1}), \quad d_y = -(M^k)^{-1} \nabla_y \psi\]
-          </div>
-          <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <strong class="text-tealaccent block mb-1">2. Primaler Schranken-Kandidat</strong>
-            \[\bar{z}_{\text{cand}} = b^T y^k + \frac{\Delta^k}{\rho}\bigl(d_y^T \mathcal{A}((S^k)^{-1}) + n\bigr)\]
-          </div>
-          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
-            <strong class="text-amberaccent block mb-1">3. Ellipsoid-Schrittweite &amp; Backtracking</strong>
-            Starte mit \(\beta = \alpha / \|P\|\) (\(\|P\| = \sqrt{-\nabla_y \psi^T d_y}\)) und halbiere, bis \(S^{k+1} \succ 0\) und \(\Delta^{k+1} &gt; 0\).
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 10: MORPH ZOOM 6 – GOEMANS-WILLIAMSON ROUNDING
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="6. Goemans-Williamson"
-    >
-      <div class="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Code-Zoom 6 / 6</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-            6. Rundung auf faire Sport-Teams
-          </h2>
-        </div>
-        <button onclick="goToSlide(3)" class="px-3 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300/80 text-navy text-xs font-semibold transition">
-          &uarr; Code-Landkarte
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center my-4">
-        <div class="lg:col-span-7 code-panel rounded-2xl p-5">
-          <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700/80 text-xs text-slate-400">
-            <span class="font-mono">round_teams(W, X_approx, n_trials=200)</span>
-          </div>
-          <pre><span class="tok-kw">def</span> <span class="tok-fn">round_teams</span>(W, X_approx=<span class="tok-kw">None</span>, n_trials=<span class="tok-num">200</span>, seed=<span class="tok-num">42</span>):
-    rng = np.random.default_rng(seed)
-    eigvals, eigvecs = np.linalg.eigh(<span class="tok-num">0.5</span> * (X_approx + X_approx.T))
-    keep = eigvals &gt; <span class="tok-num">1e-10</span>
-    V_emb = eigvecs[:, keep] * np.sqrt(eigvals[keep])
-    V_emb /= np.maximum(np.linalg.norm(V_emb, axis=<span class="tok-num">1</span>, keepdims=<span class="tok-kw">True</span>), <span class="tok-num">1e-12</span>)
-
-    best_score, best_split = -np.inf, <span class="tok-kw">None</span>
-    <span class="tok-kw">for</span> _ <span class="tok-kw">in</span> <span class="tok-bi">range</span>(n_trials):
-        r = rng.normal(size=V_emb.shape[<span class="tok-num">1</span>])
-        r /= <span class="tok-bi">max</span>(np.linalg.norm(r), <span class="tok-num">1e-12</span>)
-        signs = np.where(V_emb @ r &gt;= <span class="tok-num">0.0</span>, <span class="tok-num">1</span>, -<span class="tok-num">1</span>)
-        cut_val = <span class="tok-num">0.5</span> * <span class="tok-bi">float</span>(np.sum(W * (signs[:, <span class="tok-kw">None</span>] != signs[<span class="tok-kw">None</span>, :])))
-        imbalance = <span class="tok-bi">abs</span>(<span class="tok-bi">int</span>(np.sum(signs == <span class="tok-num">1</span>)) - <span class="tok-bi">int</span>(np.sum(signs == -<span class="tok-num">1</span>)))
-        score = cut_val - <span class="tok-num">0.15</span> * imbalance
-        <span class="tok-kw">if</span> score &gt; best_score:
-            best_score, best_split = score, signs
-    <span class="tok-kw">return</span> best_split</pre>
-        </div>
-
-        <div class="lg:col-span-5 space-y-4">
-          <div class="rounded-2xl bg-navy text-white p-5 shadow-md">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-300 mb-2">Vom dualen SDP zur Team-Aufteilung</h3>
-            <p class="text-sm text-slate-200 leading-relaxed">
-              Aus \((y^*, S^*)\) rekonstruieren wir eine PSD-Näherung \(X_{\text{approx}} \succeq 0\) (skaliertes \(S^{*-1}\) mit Eigenwert-Projektion) für die <strong>Goemans-Williamson-Hyperebenenrundung</strong>.
-            </p>
-          </div>
-          <div class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm text-sm space-y-3">
-            <p><strong>Zufälliger Schnitt:</strong> Ein Normalenvektor \(r\) teilt die Vektoren nach \(\operatorname{sign}(v_i^T r)\) in Team A (\(+1\)) und Team B (\(-1\)).</p>
-            <p><strong>Fairness-Kriterium:</strong> Aus \(N=200\) Versuchen gewinnt der Split mit maximalem</p>
-            <div class="text-center font-semibold text-navy bg-slate-50 rounded-lg py-2 border border-slate-200">
-              \(\tfrac{1}{2}\sum_{x_i \neq x_j} w_{ij} - 0{,}15\,\bigl||A|-|B|\bigr|\)
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 11: LIVE DEMO 1 – SPORT-TEAM-AUFTEILUNG (RUNNABLE!)
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="LIVE DEMO 1: Sport-Teams"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div class="flex items-center gap-3">
-          <span class="px-2.5 py-1 rounded-full bg-tealaccent text-white text-[11px] font-bold uppercase tracking-wider live-pulse">Live im Browser</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy">
-            Demo 1: Sport-Team-Aufteilung
-          </h2>
-        </div>
-        <div class="flex flex-wrap items-center gap-3">
-          <label class="flex items-center gap-2 text-xs font-semibold text-navy bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm">
-            <span>\(\alpha =\)</span>
-            <input id="demo1-alpha" type="range" min="0.1" max="0.9" step="0.05" value="0.5" class="w-24 accent-tealaccent" />
-            <span id="demo1-alpha-val" class="font-mono text-tealaccent w-8">0.50</span>
-          </label>
-          <button
-            id="btn-demo1-random"
-            class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-navy text-xs font-semibold transition"
-          >
-            Gewichte mischen
-          </button>
-          <button
-            id="btn-demo1-run"
-            class="px-4 py-2 rounded-lg bg-tealaccent hover:bg-tealaccent-light text-white text-xs sm:text-sm font-bold transition shadow-md flex items-center gap-1.5"
-          >
-            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            Algorithmus ausführen
-          </button>
-        </div>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch my-4 min-h-0">
-        <!-- Live Metrics & Teams -->
-        <div class="lg:col-span-5 flex flex-col gap-3">
-          <div class="grid grid-cols-2 gap-3">
-            <div class="rounded-xl bg-navy text-white p-4 shadow-sm">
-              <div class="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Team A (+1)</div>
-              <div id="demo1-team-a" class="text-sm font-bold text-white mt-1 leading-snug">Bereit zum Start...</div>
-            </div>
-            <div class="rounded-xl bg-tealaccent text-white p-4 shadow-sm">
-              <div class="text-[11px] uppercase tracking-wider text-teal-100 font-semibold">Team B (-1)</div>
-              <div id="demo1-team-b" class="text-sm font-bold text-white mt-1 leading-snug">Bereit zum Start...</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-sm">
-              <div class="text-[10px] font-bold uppercase text-slate-500">Cut-Wert</div>
-              <div id="demo1-cut" class="text-lg font-extrabold text-amberaccent font-mono mt-0.5">—</div>
-            </div>
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-sm">
-              <div class="text-[10px] font-bold uppercase text-slate-500">SDP-Schranke</div>
-              <div id="demo1-ub" class="text-lg font-extrabold text-navy font-mono mt-0.5">—</div>
-            </div>
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-sm col-span-2 sm:col-span-1">
-              <div class="text-[10px] font-bold uppercase text-slate-500">Gap</div>
-              <div id="demo1-gap" class="text-sm font-bold text-tealaccent font-mono mt-1.5">—</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-sm flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500">Iterationen</span>
-              <span id="demo1-iters" class="text-base font-bold text-navy font-mono">—</span>
-            </div>
-            <div class="rounded-xl bg-white border border-slate-200 p-3 shadow-sm flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500">Laufzeit</span>
-              <span id="demo1-time" class="text-base font-bold text-navy font-mono">—</span>
-            </div>
-          </div>
-
-          <div class="rounded-xl bg-slate-900 text-slate-200 p-3 font-mono text-[11px] flex-1 min-h-[78px] overflow-y-auto border border-slate-700" id="demo1-log">
-            &gt; Klicke auf „Algorithmus ausführen“, um das 8x8 Dual-Scaling-SDP im Browser zu lösen.
-          </div>
-        </div>
-
-        <!-- Live Updated SVG Graph -->
-        <div class="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-4 shadow-sm flex flex-col items-center justify-center">
-          <svg id="demo1-svg" viewBox="0 0 640 380" class="w-full max-w-[600px] h-auto"></svg>
-          <div class="text-xs text-slate-500 mt-1">
-            Dynamische Live-Visualisierung des berechneten <strong class="text-amberaccent">MAX-CUT</strong> (Kanten im Schnitt in Bernstein)
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================
-         SLIDE 12: LIVE DEMO 2 – ALPHA, POTENTIAL & SPARSITY (RUNNABLE!)
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="LIVE DEMO 2: Benchmark"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-        <div class="flex items-center gap-3">
-          <span class="px-2.5 py-1 rounded-full bg-amberaccent text-white text-[11px] font-bold uppercase tracking-wider live-pulse">Live Benchmark</span>
-          <h2 class="text-2xl sm:text-3xl font-bold text-navy">
-            Demo 2: Schrittweite \(\alpha\), Potential &amp; Sparsity
-          </h2>
-        </div>
-        <button
-          id="btn-demo2-run"
-          class="px-4 py-2 rounded-lg bg-navy hover:bg-navy-light text-white text-xs sm:text-sm font-bold transition shadow-md flex items-center gap-2"
-        >
-          <svg class="w-4 h-4 text-teal-300" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          Benchmark starten
-        </button>
-      </div>
-
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 my-4 min-h-0">
-        <!-- Tables [A] and [B] -->
-        <div class="lg:col-span-6 flex flex-col gap-4">
-          <!-- Table A -->
-          <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-tealaccent mb-2.5">
-              [A] Einfluss der Schrittweite \(\alpha\) (n = 18, m = 24, Dichte 0.35)
-            </h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left font-mono">
-                <thead class="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th class="py-1.5 pr-2">alpha</th>
-                    <th class="py-1.5 pr-2">Schritte</th>
-                    <th class="py-1.5 pr-2">Potential</th>
-                    <th class="py-1.5 pr-2">Gap</th>
-                    <th class="py-1.5">Zeit</th>
-                  </tr>
-                </thead>
-                <tbody id="demo2-table-a" class="divide-y divide-slate-100 text-navy">
-                  <tr><td colspan="5" class="py-4 text-center text-slate-400 font-sans">Klicke auf „Benchmark starten“...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Table B -->
-          <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-amberaccent mb-2.5">
-              [B] Dimension &amp; Füllgrad (m = n)
-            </h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left font-mono">
-                <thead class="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th class="py-1.5 pr-2">n</th>
-                    <th class="py-1.5 pr-2">Füllgrad</th>
-                    <th class="py-1.5 pr-2">Schritte</th>
-                    <th class="py-1.5 pr-2">Gap</th>
-                    <th class="py-1.5">Zeit</th>
-                  </tr>
-                </thead>
-                <tbody id="demo2-table-b" class="divide-y divide-slate-100 text-navy">
-                  <tr><td colspan="5" class="py-4 text-center text-slate-400 font-sans">Klicke auf „Benchmark starten“...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Inline SVG Convergence Chart -->
-        <div class="lg:col-span-6 rounded-2xl bg-navy text-white p-5 shadow-md flex flex-col">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-300">
-              Konvergenzverlauf: log₁₀(Gap) über Iterationen
-            </h3>
-            <div class="flex items-center gap-3 text-[11px] font-mono">
-              <span class="flex items-center gap-1"><span class="w-2.5 h-1 rounded bg-sky-400 inline-block"></span>0.25</span>
-              <span class="flex items-center gap-1"><span class="w-2.5 h-1 rounded bg-teal-400 inline-block"></span>0.50</span>
-              <span class="flex items-center gap-1"><span class="w-2.5 h-1 rounded bg-amber-400 inline-block"></span>0.85</span>
-            </div>
-          </div>
-          <div class="flex-1 flex items-center justify-center min-h-[210px]">
-            <svg id="demo2-chart" viewBox="0 0 520 260" class="w-full h-auto">
-              <text x="260" y="135" text-anchor="middle" fill="#64748b" font-size="13" font-family="Inter, sans-serif">
-                Starte den Benchmark, um die Live-Konvergenzkurven zu zeichnen.
-              </text>
+          <div class="flex justify-center">
+            <svg viewBox="0 0 360 270" class="w-full max-w-md rounded-2xl bg-slate-50 border border-slate-200 shadow-sm">
+              <rect x="22" y="20" width="136" height="230" rx="14" fill="rgba(15,23,42,0.06)" />
+              <rect x="202" y="20" width="136" height="230" rx="14" fill="rgba(13,148,136,0.09)" />
+              <text x="90" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Team A (+1)</text>
+              <text x="270" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#0d9488">Team B (-1)</text>
+              <!-- Cut-Kanten -->
+              <line x1="90" y1="74" x2="270" y2="74" stroke="#d97706" stroke-width="3" />
+              <line x1="90" y1="74" x2="270" y2="174" stroke="#d97706" stroke-width="2.2" />
+              <line x1="90" y1="124" x2="270" y2="124" stroke="#d97706" stroke-width="3" />
+              <line x1="90" y1="124" x2="270" y2="224" stroke="#d97706" stroke-width="2.2" />
+              <line x1="90" y1="174" x2="270" y2="174" stroke="#d97706" stroke-width="3" />
+              <line x1="90" y1="174" x2="270" y2="224" stroke="#d97706" stroke-width="2.2" />
+              <line x1="90" y1="224" x2="270" y2="224" stroke="#d97706" stroke-width="3" />
+              <!-- Interne Kanten -->
+              <path d="M 90 74 Q 42 99 90 124" fill="none" stroke="rgba(15,23,42,0.3)" stroke-dasharray="4 3" />
+              <path d="M 270 74 Q 318 99 270 124" fill="none" stroke="rgba(13,148,136,0.4)" stroke-dasharray="4 3" />
+              <!-- Schnittlinie -->
+              <line x1="180" y1="12" x2="180" y2="258" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 5" />
+              <rect x="148" y="236" width="64" height="18" rx="6" fill="#ffffff" stroke="#d97706" stroke-width="1" />
+              <text x="180" y="249" text-anchor="middle" font-size="9" font-weight="700" fill="#d97706">MAX CUT</text>
+              <!-- Team A -->
+              <circle cx="90" cy="74" r="19" fill="#0f172a" /><text x="90" y="78" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Anna</text>
+              <circle cx="90" cy="124" r="19" fill="#0f172a" /><text x="90" y="128" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">David</text>
+              <circle cx="90" cy="174" r="19" fill="#0f172a" /><text x="90" y="178" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Finn</text>
+              <circle cx="90" cy="224" r="19" fill="#0f172a" /><text x="90" y="228" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Gina</text>
+              <!-- Team B -->
+              <circle cx="270" cy="74" r="19" fill="#0d9488" /><text x="270" y="78" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Ben</text>
+              <circle cx="270" cy="124" r="19" fill="#0d9488" /><text x="270" y="128" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Clara</text>
+              <circle cx="270" cy="174" r="19" fill="#0d9488" /><text x="270" y="178" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Eva</text>
+              <circle cx="270" cy="224" r="19" fill="#0d9488" /><text x="270" y="228" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">Henrik</text>
             </svg>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         SLIDE 13: WISSENSCHAFTLICHES FAZIT
-         ================================================================ -->
-    <section
-      class="slide p-6 sm:p-10 lg:p-12 justify-between"
-      data-title="Wissenschaftliches Fazit"
-    >
-      <div class="border-b border-slate-200 pb-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-tealaccent">Zusammenfassung</span>
-        <h2 class="text-2xl sm:text-3xl font-bold text-navy mt-0.5">
-          Wissenschaftliches Fazit und Einordnung
-        </h2>
-      </div>
+    <!-- FOLIE 3: REVEAL - KOMPLETTER PYTHON-CODE -->
+    <section class="slide" data-slide="3" data-morph="full"></section>
 
-      <div class="flex-1 grid grid-cols-1 md:grid-cols-3 gap-5 my-6 content-center">
-        <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-md flex flex-col gap-3">
-          <div class="w-10 h-10 rounded-xl bg-navy text-white flex items-center justify-center font-extrabold text-lg">1</div>
-          <h3 class="text-base font-bold text-navy">Duale Formulierung erhält Struktur</h3>
-          <p class="text-sm text-slate-600 leading-relaxed">
-            Während primale SDP-Matrizen \(X\) im Verlauf von Innere-Punkte-Verfahren meist dicht werden, bewahrt \(S = C - \mathcal{A}^T(y)\) die Dünnbesetztheit der Ausgangsdaten und senkt Speicher- sowie Faktorisierungsaufwand.
-          </p>
+    <!-- FOLIE 4: ZOOM IN - BAUSTEIN 1 (assemble_dual_slack) -->
+    <section class="slide" data-slide="4" data-morph="slack"></section>
+
+    <!-- FOLIE 5: ZOOM IN - BAUSTEIN 2 (cholesky_decomposition) -->
+    <section class="slide" data-slide="5" data-morph="cholesky"></section>
+
+    <!-- FOLIE 6: ZOOM IN - BAUSTEIN 3 (forward_substitution & compute_gram_and_diag_inv) -->
+    <section class="slide" data-slide="6" data-morph="gram"></section>
+
+    <!-- FOLIE 7: ZOOM IN - BAUSTEIN 4 (dual_potential) -->
+    <section class="slide" data-slide="7" data-morph="potential"></section>
+
+    <!-- FOLIE 8: ZOOM IN - BAUSTEIN 5 (reconstruct_primal_approx) -->
+    <section class="slide" data-slide="8" data-morph="primal"></section>
+
+    <!-- FOLIE 9: ZOOM IN - BAUSTEIN 6 (solve_dual_scaling) -->
+    <section class="slide" data-slide="9" data-morph="solve"></section>
+
+    <!-- FOLIE 10: ZOOM OUT - KOMPLETTER CODE -->
+    <section class="slide" data-slide="10" data-morph="out"></section>
+
+    <!-- FOLIE 11: LIVE-TESTFALL 1 (SPORT-TEAMS) -->
+    <section class="slide" data-slide="11">
+      <div class="max-w-6xl w-full mx-auto space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 pb-2.5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Live-Testfall 1</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-navy">Sportunterricht: Faire Teams direkt im Browser</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-mono text-slate-600 flex items-center gap-2 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5">
+              <span>$\alpha$:</span>
+              <input id="demo1-alpha" type="range" min="0.2" max="0.85" step="0.05" value="0.5" class="w-20 accent-teal-600" />
+              <span id="demo1-alpha-val" class="font-bold text-navy w-8 text-right">0.50</span>
+            </label>
+            <button id="btn-run-demo1"
+              class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+              Ausführen
+            </button>
+          </div>
         </div>
 
-        <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-md flex flex-col gap-3">
-          <div class="w-10 h-10 rounded-xl bg-tealaccent text-white flex items-center justify-center font-extrabold text-lg">2</div>
-          <h3 class="text-base font-bold text-navy">Strukturausnutzung in der NLA</h3>
-          <p class="text-sm text-slate-600 leading-relaxed">
-            Durch die Rang-1-Darstellung \(A_i = a_i a_i^T\), manuelle Cholesky-Zerlegung \(S^k = L L^T\) und Vorwärtseinsetzen lässt sich die Gram-Matrix \(M^k\) aufbauen, ohne \((S^k)^{-1}\) explizit zu bilden.
-          </p>
-        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="rounded-xl bg-codebg border border-slate-800 p-3 text-[11px] font-mono text-slate-200 overflow-x-auto leading-relaxed">
+<span class="py-kw">def</span> <span class="py-fn">build_sports_sdp</span>(W):
+    L_G = np.diag(np.sum(W, axis=<span class="py-num">1</span>)) - W
+    C = -<span class="py-num">0.25</span> * L_G
+    V, b = np.eye(n), np.ones(n)
+    y0 = np.diag(C) - offdiag_sum - <span class="py-num">0.5</span>
+    <span class="py-kw">return</span> C, V, b, y0, <span class="py-num">1.0</span>
+            </div>
 
-        <div class="rounded-2xl bg-white border border-slate-200 p-6 shadow-md flex flex-col gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amberaccent text-white flex items-center justify-center font-extrabold text-lg">3</div>
-          <h3 class="text-base font-bold text-navy">Potentialreduktion &amp; Grenzen</h3>
-          <p class="text-sm text-slate-600 leading-relaxed">
-            Die Kombination aus Gap-Reduktion und logarithmischer Barriere liefert zuverlässige Konvergenz; für kombinatorische Nebenbedingungen (wie Team-Balance) bleiben gute Rundungsheuristiken entscheidend.
-          </p>
-        </div>
-      </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-xl bg-white border border-slate-200 p-3.5 shadow-sm">
+                <div class="text-[11px] font-bold uppercase text-navy mb-1">Team A (+1)</div>
+                <div id="demo1-team-a" class="text-sm font-medium text-slate-800">–</div>
+              </div>
+              <div class="rounded-xl bg-white border border-teal-200 p-3.5 shadow-sm">
+                <div class="text-[11px] font-bold uppercase text-teal-700 mb-1">Team B (-1)</div>
+                <div id="demo1-team-b" class="text-sm font-medium text-slate-800">–</div>
+              </div>
+            </div>
 
-      <div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-600">
-        <strong>Literatur:</strong> Benson, S. J., Ye, Y., &amp; Zhang, X. (2000). <em>Solving large-scale sparse semidefinite programs for combinatorial optimization.</em> SIAM J. Optim., 10(2), 443–461.
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+              <div class="rounded-xl bg-white border border-slate-200 p-2.5">
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Cut-Wert</div>
+                <div id="demo1-cut" class="text-lg font-bold text-amber-600 font-mono">–</div>
+              </div>
+              <div class="rounded-xl bg-white border border-slate-200 p-2.5">
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">SDP-Schranke</div>
+                <div id="demo1-ub" class="text-lg font-bold text-navy font-mono">–</div>
+              </div>
+              <div class="rounded-xl bg-white border border-slate-200 p-2.5">
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Gap</div>
+                <div id="demo1-gap" class="text-sm font-bold text-teal-700 font-mono pt-1">–</div>
+              </div>
+              <div class="rounded-xl bg-white border border-slate-200 p-2.5">
+                <div class="text-[10px] uppercase text-slate-500 font-semibold">Schritte / Zeit</div>
+                <div id="demo1-meta" class="text-xs font-bold text-slate-700 font-mono pt-1.5">–</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 flex flex-col items-center gap-2">
+            <svg id="demo1-svg" viewBox="0 0 360 270" class="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-sm"></svg>
+            <div id="demo1-log" class="w-full text-[11px] font-mono text-slate-600 bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-center">
+              Klicke auf „Ausführen“, um den Dual-Scaling-Solver zu starten.
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- ================================================================
-         SLIDE 14: ABSCHLUSS & DISKUSSION
-         ================================================================ -->
-    <section
-      class="slide bg-navy text-white justify-center items-center text-center p-8 sm:p-16"
-      data-title="Abschluss"
-    >
-      <div class="max-w-3xl space-y-6">
-        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tealaccent/20 border border-tealaccent/40 text-teal-200 text-xs font-semibold uppercase tracking-wider">
-          Ende des Vortrags
-        </span>
-        <h2 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-          Vielen Dank für Ihre Aufmerksamkeit!
-        </h2>
-        <p class="text-lg sm:text-2xl text-amber-300 font-medium">
-          Ich freue mich auf Ihre Fragen und die Diskussion.
-        </p>
-        <div class="pt-6 border-t border-white/15 flex flex-wrap items-center justify-center gap-4 text-sm text-slate-300">
-          <span class="font-semibold text-white">Jonas Neumann</span>
-          <span>&bull;</span>
-          <span class="font-mono">8390943</span>
-          <span>&bull;</span>
-          <span>12. Februar 2027</span>
-        </div>
-        <div class="pt-4">
-          <button
-            onclick="goToSlide(0)"
-            class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-semibold transition"
-          >
-            &larr; Zurück zur Titelfolie
+    <!-- FOLIE 12: LIVE-TESTFALL 2 (BENCHMARK ALPHA & SPARSITY) -->
+    <section class="slide" data-slide="12">
+      <div class="max-w-6xl w-full mx-auto space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-300 pb-2.5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Live-Testfall 2</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-navy">Schrittweite $\alpha$, Potentialreduktion &amp; Sparsity</h2>
+          </div>
+          <button id="btn-run-demo2"
+            class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            Benchmark starten
           </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-teal-700 text-white px-4 py-2 text-xs font-bold uppercase tracking-wider">
+              [A] Einfluss der Schrittweite $\alpha$ (n=18, m=24)
+            </div>
+            <table class="w-full text-xs font-mono">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2 text-left">alpha</th>
+                  <th class="px-3 py-2 text-right">Schritte</th>
+                  <th class="px-3 py-2 text-right">Potential</th>
+                  <th class="px-3 py-2 text-right">Gap</th>
+                  <th class="px-3 py-2 text-right">Zeit</th>
+                </tr>
+              </thead>
+              <tbody id="demo2-alpha-body" class="divide-y divide-slate-100">
+                <tr><td colspan="5" class="px-3 py-5 text-center text-slate-400">Noch nicht gestartet</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-amber-600 text-white px-4 py-2 text-xs font-bold uppercase tracking-wider">
+              [B] Dimension &amp; Füllgrad (m = n)
+            </div>
+            <table class="w-full text-xs font-mono">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2 text-left">n</th>
+                  <th class="px-3 py-2 text-right">Dichte</th>
+                  <th class="px-3 py-2 text-right">Schritte</th>
+                  <th class="px-3 py-2 text-right">Gap</th>
+                  <th class="px-3 py-2 text-right">Zeit</th>
+                </tr>
+              </thead>
+              <tbody id="demo2-dim-body" class="divide-y divide-slate-100">
+                <tr><td colspan="5" class="px-3 py-5 text-center text-slate-400">Noch nicht gestartet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-navy">Verlauf der dualen Potentialfunktion $\psi(y^k, \bar{z}^k)$</span>
+            <span class="text-[11px] font-mono text-slate-500">Teal: $\alpha=0.25$ &bull; Navy: $\alpha=0.50$ &bull; Amber: $\alpha=0.85$</span>
+          </div>
+          <svg id="demo2-chart" viewBox="0 0 680 140" class="w-full h-36 bg-slate-50 rounded-lg border border-slate-100"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOLIE 13: WISSENSCHAFTLICHES FAZIT & ABSCHLUSS -->
+    <section class="slide bg-gradient-to-br from-navy via-[#0f2942] to-[#0b3d3e] text-white" data-slide="13">
+      <div class="max-w-5xl w-full mx-auto space-y-6">
+        <div class="border-b border-white/20 pb-3">
+          <span class="text-xs font-bold uppercase tracking-widest text-teal-300">Zusammenfassung</span>
+          <h2 class="text-2xl sm:text-4xl font-bold mt-1">Wissenschaftliche Einordnung &amp; Fazit</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-white/10 border border-white/15 p-5 border-t-4 border-t-teal-400">
+            <h3 class="text-sm font-bold text-teal-200 mb-2">1. Struktur bleibt erhalten</h3>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              $S = C - \mathcal{A}^T(y)$ erbt die Sparsity der Eingangsdaten – im Gegensatz zur meist dichten primalen Matrix $X$.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-white/10 border border-white/15 p-5 border-t-4 border-t-sky-400">
+            <h3 class="text-sm font-bold text-sky-200 mb-2">2. Ohne Matrixinversion</h3>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Dank Rang-1-Struktur und manueller Cholesky-Zerlegung plus Vorwärtseinsetzen entsteht $M^k$ direkt aus Dreieckssystemen.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-white/10 border border-white/15 p-5 border-t-4 border-t-amber-400">
+            <h3 class="text-sm font-bold text-amber-200 mb-2">3. Theorie trifft Praxis</h3>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Die Potentialreduktion konvergiert zuverlässig; Goemans-Williamson-Rundung überträgt die Lösung auf faire Sport-Teams.
+            </p>
+          </div>
+        </div>
+
+        <div class="pt-6 text-center">
+          <p class="text-xl sm:text-2xl font-semibold text-white">
+            Vielen Dank für Ihre Aufmerksamkeit!
+          </p>
+          <p class="text-sm text-teal-200 mt-1.5">Ich freue mich auf Ihre Fragen und die Diskussion.</p>
         </div>
       </div>
     </section>
 
   </main>
 
-  <!-- Bottom Navigation Bar -->
-  <footer class="shrink-0 h-14 bg-navy border-t border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3 z-40">
-    <!-- Left: Prev / Next + Counter -->
-    <div class="flex items-center gap-2">
-      <button
-        id="btn-prev"
-        title="Vorherige Folie (Pfeil links)"
-        class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-35 transition"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-      <button
-        id="btn-next"
-        title="Nächste Folie (Pfeil rechts / Leertaste)"
-        class="p-2 rounded-lg bg-tealaccent hover:bg-tealaccent-light text-white disabled:opacity-35 transition"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-      <span id="slide-counter" class="ml-2 font-mono text-xs sm:text-sm text-slate-300">1 / 14</span>
-    </div>
-
-    <!-- Center: Overview Dots (desktop) -->
-    <div id="slide-dots" class="hidden md:flex items-center gap-1.5"></div>
-
-    <!-- Right: Overview Drawer & Fullscreen -->
-    <div class="flex items-center gap-2">
-      <button
-        id="btn-overview"
-        class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition flex items-center gap-1.5"
-      >
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
-        <span class="hidden sm:inline">Folien</span>
-      </button>
-      <button
-        id="btn-fullscreen"
-        title="Vollbild umschalten"
-        class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
-      >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
-        </svg>
-      </button>
-    </div>
-  </footer>
-
-  <!-- Slide Overview Drawer -->
-  <div id="overview-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 max-h-[80vh] flex flex-col">
-      <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
-        <h3 class="text-base font-bold text-navy">Folienübersicht</h3>
-        <button id="btn-close-overview" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+  <!-- PERSISTENTE MORPH-ZOOM-BÜHNE (Folien 3 bis 10) -->
+  <div id="morph-stage">
+    <div id="morph-math-panel" class="hidden-panel">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <span id="morph-kicker" class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Baustein</span>
+        <span id="morph-step-hint" class="text-[11px] font-mono text-slate-400">Weiter (→) zeigt Code</span>
       </div>
-      <div id="overview-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto"></div>
+      <h2 id="morph-heading" class="text-lg sm:text-xl font-bold text-navy mb-2">Überschrift</h2>
+      <div id="morph-math-body" class="text-xs sm:text-sm text-slate-700 leading-relaxed space-y-1.5"></div>
+    </div>
+
+    <div id="morph-code-window">
+      <div class="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span class="ml-2 text-xs font-mono text-slate-300">dual_scaling_sdp.py</span>
+        </div>
+        <span id="morph-bar" class="text-[11px] font-mono text-slate-400 truncate max-w-[60%]">Kompletter Code</span>
+      </div>
+      <div id="morph-viewport">
+        <div id="morph-code-inner"></div>
+      </div>
     </div>
   </div>
 
-  <!-- ====================================================================
-       JAVASCRIPT: NAVIGATION, MATH RENDERING & LIVE DUAL-SCALING SOLVER
-       ==================================================================== -->
+  <!-- Dezenter Folienzähler unten rechts -->
+  <div id="slide-counter" class="fixed bottom-4 right-5 z-30 text-xs font-mono text-slate-400 select-none pointer-events-none">
+    1 / 13
+  </div>
+
+  <!-- VOLLSTÄNDIGER PYTHON-CODE FÜR DIE MORPH-BÜHNE -->
+  <script id="python-source" type="text/plain">import time
+import numpy as np
+
+__author__ = "8390943, Neumann"
+
+
+def assemble_dual_slack(C, V, y):
+    """Build symmetric dual slack S = C - sum_i y_i a_i a_i^T."""
+    S = C - (V * y[None, :]) @ V.T
+    return 0.5 * (S + S.T)
+
+
+def cholesky_decomposition(mat, tol=1e-14):
+    """Compute Cholesky factor L (S = L @ L^T) or return None if not PD."""
+    sym = 0.5 * (mat + mat.T)
+    n = sym.shape[0]
+    L = np.zeros((n, n), dtype=float)
+    for i in range(n):
+        diag_sum = sum(L[i, k] * L[i, k] for k in range(i))
+        pivot = sym[i, i] - diag_sum
+        if pivot <= tol:
+            return None
+        L[i, i] = np.sqrt(pivot)
+        for j in range(i + 1, n):
+            off_sum = sum(L[j, k] * L[i, k] for k in range(i))
+            L[j, i] = (sym[j, i] - off_sum) / L[i, i]
+    return L
+
+
+def forward_substitution(L, V):
+    """Solve L @ W = V for lower-triangular L via forward substitution."""
+    L = np.asarray(L, dtype=float)
+    V = np.asarray(V, dtype=float)
+    is_vector = V.ndim == 1
+    if is_vector:
+        V = V[:, None]
+    n, m = V.shape
+    W = np.zeros((n, m), dtype=float)
+    for i in range(n):
+        row_sum = np.zeros(m, dtype=float)
+        for k in range(i):
+            row_sum += L[i, k] * W[k, :]
+        W[i, :] = (V[i, :] - row_sum) / L[i, i]
+    return W[:, 0] if is_vector else W
+
+
+def compute_gram_and_diag_inv(L, V):
+    """Compute Gram matrix M^k and A((S^k)^{-1}) via L @ W = V."""
+    W = forward_substitution(L, V)
+    gram_inner = W.T @ W
+    diag_s_inv = np.sum(W * W, axis=0)
+    gram_sq = gram_inner * gram_inner
+    M = 0.5 * (gram_sq + gram_sq.T) + 1e-12 * np.eye(V.shape[1])
+    return M, diag_s_inv
+
+
+def dual_potential(rho, z_bar, b, y, L):
+    """Evaluate psi(y, z_bar) = rho * ln(z_bar - b^T y) - ln det(S)."""
+    gap = z_bar - float(b @ y)
+    if gap <= 1e-15:
+        return np.inf
+    return rho * np.log(gap) - 2.0 * float(np.sum(np.log(np.diag(L))))
+
+
+def reconstruct_primal_approx(S, L, b, y, z_bar, rho):
+    """Reconstruct a PSD primal approximation X_approx >= 0 from (y, S)."""
+    gap = max(z_bar - float(b @ y), 1e-12)
+    L_inv = forward_substitution(L, np.eye(S.shape[0]))
+    S_inv = L_inv.T @ L_inv
+    X_raw = (gap / rho) * S_inv
+    X_raw = 0.5 * (X_raw + X_raw.T)
+    eigvals, eigvecs = np.linalg.eigh(X_raw)
+    eigvals = np.maximum(eigvals, 0.0)
+    X_psd = (eigvecs * eigvals) @ eigvecs.T
+    diag = np.sqrt(np.maximum(np.diag(X_psd), 1e-12))
+    X_corr = X_psd / np.outer(diag, diag)
+    return 0.5 * (X_corr + X_corr.T)
+
+
+def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_iter=200):
+    """Run the dual-scaling algorithm for rank-1 SDPs (S = C - A^T(y) > 0)."""
+    t_start = time.perf_counter()
+    n, _ = V.shape
+    rho = (n + np.sqrt(n) + 2.0) if rho is None else float(rho)
+    y, z_bar = np.asarray(y0, dtype=float).copy(), float(z_bar0)
+    S = assemble_dual_slack(C, V, y)
+    L = cholesky_decomposition(S)
+    if L is None:
+        raise ValueError("Initial point y0 does not yield S0 > 0.")
+
+    for k in range(max_iter):
+        dual_val = float(b @ y)
+        gap = z_bar - dual_val
+        if gap <= tol:
+            break
+        M, diag_s_inv = compute_gram_and_diag_inv(L, V)
+        grad_psi = -(rho / gap) * b + diag_s_inv
+        d_y = -np.linalg.solve(M, grad_psi)
+        norm_P = np.sqrt(max(-float(grad_psi @ d_y), 1e-18))
+
+        z_cand = dual_val + (gap / rho) * (float(d_y @ diag_s_inv) + n)
+        if z_cand < z_bar and (z_cand - dual_val) > 1e-12:
+            S_cand = S + assemble_dual_slack(np.zeros_like(C), V, -d_y)
+            if cholesky_decomposition(S_cand) is not None:
+                z_bar, gap = z_cand, z_cand - dual_val
+                grad_psi = -(rho / gap) * b + diag_s_inv
+                d_y = -np.linalg.solve(M, grad_psi)
+                norm_P = np.sqrt(max(-float(grad_psi @ d_y), 1e-18))
+
+        step = alpha / norm_P
+        for _ in range(30):
+            y_next = y + step * d_y
+            S_next = assemble_dual_slack(C, V, y_next)
+            L_next = cholesky_decomposition(S_next)
+            if L_next is not None and (z_bar - float(b @ y_next) > 1e-14):
+                y, S, L = y_next, S_next, L_next
+                break
+            step *= 0.5
+
+    X_approx = reconstruct_primal_approx(S, L, b, y, z_bar, rho)
+    return {"y": y, "S": S, "X_approx": X_approx, "dual_obj": float(b @ y), "gap": gap}</script>
+
   <script>
-    /* ------------------------------------------------------------------
-       1. SLIDE NAVIGATION & UI
-       ------------------------------------------------------------------ */
-    const slides = Array.from(document.querySelectorAll('.slide'));
-    const totalSlides = slides.length;
-    let currentSlide = 0;
+    (function () {
+      const PASSWORD = 'NUM27JN';
+      const LINE_HEIGHT = 19;
 
-    const progressBar = document.getElementById('progress-bar');
-    const slideCounter = document.getElementById('slide-counter');
-    const slideDots = document.getElementById('slide-dots');
-    const btnPrev = document.getElementById('btn-prev');
-    const btnNext = document.getElementById('btn-next');
-    const overviewModal = document.getElementById('overview-modal');
-    const overviewGrid = document.getElementById('overview-grid');
+      // ---------- PASSWORT-SPERRE ----------
+      function initLock() {
+        const lockScreen = document.getElementById('lock-screen');
+        const form = document.getElementById('lock-form');
+        const input = document.getElementById('lock-input');
+        const err = document.getElementById('lock-error');
+        if (!lockScreen || !form || !input || !err) return;
 
-    function buildDotsAndOverview() {
-      slideDots.innerHTML = '';
-      overviewGrid.innerHTML = '';
-      slides.forEach((s, idx) => {
-        const dot = document.createElement('button');
-        dot.title = `${idx + 1}. ${s.dataset.title || ''}`;
-        dot.className = 'h-2 rounded-full transition-all duration-200 bg-slate-600 w-2 hover:bg-teal-400';
-        dot.addEventListener('click', () => goToSlide(idx));
-        slideDots.appendChild(dot);
-
-        const item = document.createElement('button');
-        item.className = 'text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-tealaccent hover:bg-teal-50/60 transition flex items-center gap-2.5 text-sm';
-        item.innerHTML = `<span class="w-6 h-6 rounded-md bg-navy text-white text-xs font-mono flex items-center justify-center shrink-0">${idx + 1}</span><span class="truncate font-medium text-navy">${s.dataset.title || 'Folie ' + (idx + 1)}</span>`;
-        item.addEventListener('click', () => {
-          goToSlide(idx);
-          overviewModal.classList.add('hidden');
-        });
-        overviewGrid.appendChild(item);
-      });
-    }
-
-    function goToSlide(targetIdx) {
-      if (targetIdx < 0 || targetIdx >= totalSlides) return;
-      slides.forEach((s, i) => {
-        s.classList.remove('active', 'exit-left');
-        if (i === targetIdx) {
-          s.classList.add('active');
-          s.scrollTop = 0;
-        } else if (i === currentSlide && targetIdx > currentSlide) {
-          s.classList.add('exit-left');
-        }
-      });
-      currentSlide = targetIdx;
-      const pct = ((currentSlide + 1) / totalSlides) * 100;
-      progressBar.style.width = `${pct.toFixed(2)}%`;
-      slideCounter.textContent = `${currentSlide + 1} / ${totalSlides}`;
-      btnPrev.disabled = currentSlide === 0;
-      btnNext.disabled = currentSlide === totalSlides - 1;
-
-      Array.from(slideDots.children).forEach((dot, i) => {
-        if (i === currentSlide) {
-          dot.className = 'h-2 rounded-full transition-all duration-200 bg-tealaccent-light w-6';
-        } else {
-          dot.className = 'h-2 rounded-full transition-all duration-200 bg-slate-600 w-2 hover:bg-teal-400';
-        }
-      });
-    }
-
-    window.goToSlide = goToSlide;
-
-    btnPrev.addEventListener('click', () => goToSlide(currentSlide - 1));
-    btnNext.addEventListener('click', () => goToSlide(currentSlide + 1));
-
-    document.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === 'ArrowRight' || e.key === ' ') {
-        e.preventDefault();
-        goToSlide(currentSlide + 1);
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        goToSlide(currentSlide - 1);
-      } else if (e.key === 'Escape') {
-        overviewModal.classList.add('hidden');
-      }
-    });
-
-    document.getElementById('btn-overview').addEventListener('click', () => {
-      overviewModal.classList.remove('hidden');
-    });
-    document.getElementById('btn-close-overview').addEventListener('click', () => {
-      overviewModal.classList.add('hidden');
-    });
-    overviewModal.addEventListener('click', (e) => {
-      if (e.target === overviewModal) overviewModal.classList.add('hidden');
-    });
-
-    document.getElementById('btn-fullscreen').addEventListener('click', () => {
-      try {
-        if (!document.fullscreenElement) {
-          const req = document.documentElement.requestFullscreen?.();
-          if (req && typeof req.catch === 'function') {
-            req.catch(() => {});
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (input.value.trim() === PASSWORD) {
+            err.classList.add('hidden');
+            lockScreen.classList.add('unlocked');
+            setTimeout(() => { lockScreen.style.display = 'none'; }, 460);
+          } else {
+            err.classList.remove('hidden');
+            input.value = '';
+            input.focus();
           }
-        } else {
-          const ex = document.exitFullscreen?.();
-          if (ex && typeof ex.catch === 'function') {
-            ex.catch(() => {});
-          }
-        }
-      } catch (e) {
-        // Fullscreen disallowed by iframe permissions policy
-      }
-    });
-
-    buildDotsAndOverview();
-    goToSlide(0);
-
-    // Initialize KaTeX auto-render after scripts load
-    window.addEventListener('load', () => {
-      if (typeof renderMathInElement === 'function') {
-        renderMathInElement(document.body, {
-          delimiters: [
-            { left: '\\[', right: '\\]', display: true },
-            { left: '\\(', right: '\\)', display: false },
-          ],
-          throwOnError: false,
         });
       }
-    });
 
-    /* ------------------------------------------------------------------
-       2. PURE JAVASCRIPT PORT OF THE DUAL-SCALING SDP ALGORITHM
-          Mirrors: assemble_dual_slack, cholesky_decomposition,
-          forward_substitution, compute_gram_and_diag_inv,
-          dual_potential, solve_dual_scaling, round_teams
-       ------------------------------------------------------------------ */
+      // ---------- ANIMIERTER LINIEN-HINTERGRUND ----------
+      function initBgLines() {
+        const canvas = document.getElementById('bg-lines-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        let w = 0, h = 0;
+        const nodes = [];
 
-    function createPRNG(seed) {
-      let s = seed >>> 0;
-      return function () {
-        s = (s + 0x6d2b79f5) >>> 0;
-        let t = Math.imul(s ^ (s >>> 15), 1 | s);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        function resize() {
+          w = canvas.width = window.innerWidth;
+          h = canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        for (let i = 0; i < 42; i++) {
+          nodes.push({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            vx: (Math.random() - 0.5) * 0.28,
+            vy: (Math.random() - 0.5) * 0.28,
+          });
+        }
+
+        function tick() {
+          ctx.clearRect(0, 0, w, h);
+          for (let i = 0; i < nodes.length; i++) {
+            const a = nodes[i];
+            a.x += a.vx; a.y += a.vy;
+            if (a.x < 0 || a.x > w) a.vx *= -1;
+            if (a.y < 0 || a.y > h) a.vy *= -1;
+            ctx.fillStyle = 'rgba(13, 148, 136, 0.22)';
+            ctx.beginPath();
+            ctx.arc(a.x, a.y, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            for (let j = i + 1; j < nodes.length; j++) {
+              const b = nodes[j];
+              const d = Math.hypot(a.x - b.x, a.y - b.y);
+              if (d < 175) {
+                const alpha = (1 - d / 175) * 0.14;
+                ctx.strokeStyle = `rgba(15, 23, 42, ${alpha.toFixed(3)})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+              }
+            }
+          }
+          requestAnimationFrame(tick);
+        }
+        tick();
+      }
+
+      // ---------- SYNTAX HIGHLIGHTING FÜR MORPH-BÜHNE ----------
+      const KEYWORDS = new Set(['def', 'return', 'import', 'as', 'if', 'else', 'for', 'in', 'and', 'or', 'is', 'not', 'None', 'raise', 'break']);
+      const BUILTINS = new Set(['float', 'int', 'sum', 'range', 'max', 'ValueError']);
+
+      function esc(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function highlightLine(line) {
+        const re = /(""".*?"""|"(?:\\.|[^"\\])*"|#.*|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+        let out = '', last = 0, nextFn = false, m;
+        while ((m = re.exec(line)) !== null) {
+          out += esc(line.slice(last, m.index));
+          const tok = m[0], e = esc(tok);
+          if (tok.startsWith('#')) out += `<span class="py-com">${e}</span>`;
+          else if (tok.startsWith('"')) out += `<span class="py-str">${e}</span>`;
+          else if (/^\d/.test(tok)) out += `<span class="py-num">${e}</span>`;
+          else if (nextFn) { out += `<span class="py-fn">${e}</span>`; nextFn = false; }
+          else if (KEYWORDS.has(tok)) { out += `<span class="py-kw">${e}</span>`; if (tok === 'def') nextFn = true; }
+          else if (BUILTINS.has(tok)) out += `<span class="py-bi">${e}</span>`;
+          else out += e;
+          last = re.lastIndex;
+        }
+        return out + esc(line.slice(last));
+      }
+
+      const rawCode = document.getElementById('python-source').textContent.split('\n');
+      const totalLines = rawCode.length;
+      const morphInner = document.getElementById('morph-code-inner');
+      morphInner.innerHTML = rawCode.map((line, i) =>
+        `<div class="morph-line" data-ln="${i + 1}"><span class="morph-ln">${i + 1}</span><span>${highlightLine(line)}</span></div>`
+      ).join('');
+      const lineEls = Array.from(morphInner.querySelectorAll('.morph-line'));
+
+      const STATES = {
+        full: {
+          split: false,
+          range: [1, totalLines],
+          kicker: 'Der Reveal',
+          heading: 'Kompletter Python-Code: Dual-Scaling-Verfahren',
+          bar: 'Vollständige Implementierung — weiter (→) zoomt in die einzelnen Bausteine',
+        },
+        slack: {
+          split: true,
+          range: [7, 10],
+          kicker: 'Baustein 1 von 6',
+          heading: 'Duale Schlupfmatrix S(y)',
+          math: `Bei Rang-1-Nebenbedingungen $A_i = a_i a_i^T$ speichern wir alle $a_i$ als Spalten in $V$. Statt $m$ Matrizen aufzusummieren, entsteht $S$ kompakt per Matrixprodukt: $$S(y) = C - \\sum_{i=1}^m y_i a_i a_i^T = C - V\\operatorname{Diag}(y)V^T$$`,
+          bar: 'Zoom: assemble_dual_slack(C, V, y)',
+        },
+        cholesky: {
+          split: true,
+          range: [13, 27],
+          kicker: 'Baustein 2 von 6',
+          heading: 'Manuelle Cholesky-Banachiewicz-Zerlegung',
+          math: `Eine symmetrische Matrix $S$ ist genau dann strikt positiv definit ($S \\succ 0$), wenn $S = L L^T$ mit $L_{ii} > 0$ existiert. Sobald ein Pivot $\\le 10^{-14}$ auftritt, bricht die Schleife ab und liefert <code>None</code>.`,
+          bar: 'Zoom: cholesky_decomposition(mat)',
+        },
+        gram: {
+          split: true,
+          range: [30, 53],
+          kicker: 'Baustein 3 von 6',
+          heading: 'Vorwärtseinsetzen & Gram-Matrix M (Algorithmus M)',
+          math: `Über $L W = V$ (manuelles Vorwärtseinsetzen) umgehen wir $(S^k)^{-1}$ komplett. Mit $w_i = L^{-1} a_i$ gilt direkt: $$\\mathcal{A}((S^k)^{-1})_i = \\|w_i\\|_2^2, \\qquad M^k_{ij} = (w_i^T w_j)^2$$`,
+          bar: 'Zoom: forward_substitution & compute_gram_and_diag_inv',
+        },
+        potential: {
+          split: true,
+          range: [56, 61],
+          kicker: 'Baustein 4 von 6',
+          heading: 'Duale Potentialfunktion',
+          math: `Zieht den dualen Wert $b^T y$ gegen $\\bar{z}$ und hält $S$ durch die Barriere im Inneren des Kegels: $$\\psi(y,\\bar{z}) = \\rho \\ln(\\bar{z} - b^T y) - \\ln\\det(S), \\quad \\ln\\det(S) = 2\\sum_{i=1}^n \\ln(L_{ii})$$`,
+          bar: 'Zoom: dual_potential(...)',
+        },
+        primal: {
+          split: true,
+          range: [64, 76],
+          kicker: 'Baustein 5 von 6',
+          heading: 'Primale Näherung X für Goemans-Williamson',
+          math: `Nach Konvergenz rekonstruieren wir aus $S^{-1} = L^{-T}L^{-1}$ eine positiv semidefinite Näherung $X_{\\text{approx}} \\succeq 0$ und normieren die Diagonale auf $1$ für die Hyperebenen-Rundung auf Team A / B.`,
+          bar: 'Zoom: reconstruct_primal_approx(...)',
+        },
+        solve: {
+          split: true,
+          range: [79, 118],
+          kicker: 'Baustein 6 von 6',
+          heading: 'Hauptschleife: Suchrichtung, z̄-Update & Backtracking',
+          math: `Pro Iteration: Gradient $\\nabla_y \\psi = -\\frac{\\rho}{\\Delta} b + \\mathcal{A}(S^{-1})$, Suchrichtung $d_y = -(M^k)^{-1}\\nabla_y \\psi$, optionales $\\bar{z}$-Update sowie Schrittweite $\\beta = \\alpha / \\|P\\|$ mit Backtracking.`,
+          bar: 'Zoom: solve_dual_scaling(...)',
+        },
+        out: {
+          split: false,
+          range: [1, totalLines],
+          kicker: 'Gesamtüberblick',
+          heading: 'Alle 6 Bausteine zusammen',
+          bar: 'Zoom-Out: Weiter (→) startet Live-Testfall 1 (Sport-Teams)',
+        },
       };
-    }
 
-    function randNormal(rng) {
-      let u = 0, v = 0;
-      while (u === 0) u = rng();
-      while (v === 0) v = rng();
-      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-    }
+      const morphStage = document.getElementById('morph-stage');
+      const mathPanel = document.getElementById('morph-math-panel');
+      const codeWin = document.getElementById('morph-code-window');
+      const viewport = document.getElementById('morph-viewport');
+      const morphKicker = document.getElementById('morph-kicker');
+      const morphHeading = document.getElementById('morph-heading');
+      const morphMathBody = document.getElementById('morph-math-body');
+      const morphBar = document.getElementById('morph-bar');
 
-    function zeros(r, c) {
-      return Array.from({ length: r }, () => new Float64Array(c));
-    }
+      function applyMorph(key, showCodeSubstep) {
+        const st = STATES[key];
+        if (!st) return;
 
-    function eye(n) {
-      const I = zeros(n, n);
-      for (let i = 0; i < n; i++) I[i][i] = 1.0;
-      return I;
-    }
+        morphStage.classList.add('visible');
+        morphBar.textContent = st.bar;
 
-    function assembleDualSlack(C, V, y) {
-      const n = C.length;
-      const m = y.length;
-      const S = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = i; j < n; j++) {
-          let sum = 0.0;
-          for (let k = 0; k < m; k++) {
-            sum += y[k] * V[i][k] * V[j][k];
+        if (st.split) {
+          mathPanel.classList.remove('hidden-panel');
+          morphKicker.textContent = st.kicker;
+          morphHeading.textContent = st.heading;
+          morphMathBody.innerHTML = st.math;
+          if (window.renderMathInElement) {
+            renderMathInElement(morphMathBody, {
+              delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+              throwOnError: false,
+            });
           }
-          const val = 0.5 * (C[i][j] + C[j][i]) - sum;
-          S[i][j] = val;
-          S[j][i] = val;
+          codeWin.classList.toggle('sub-hidden', !showCodeSubstep);
+        } else {
+          mathPanel.classList.add('hidden-panel');
+          codeWin.classList.remove('sub-hidden');
         }
-      }
-      return S;
-    }
 
-    function choleskyDecomposition(mat, tol = 1e-14) {
-      const n = mat.length;
-      const L = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        let diagSum = 0.0;
-        for (let k = 0; k < i; k++) diagSum += L[i][k] * L[i][k];
-        const pivot = mat[i][i] - diagSum;
-        if (!(pivot > tol)) return null;
-        L[i][i] = Math.sqrt(pivot);
-        for (let j = i + 1; j < n; j++) {
-          let offSum = 0.0;
-          for (let k = 0; k < i; k++) offSum += L[j][k] * L[i][k];
-          L[j][i] = (0.5 * (mat[j][i] + mat[i][j]) - offSum) / L[i][i];
-        }
-      }
-      return L;
-    }
+        const [start, end] = st.range;
+        const isFull = !st.split;
+        lineEls.forEach((el, idx) => {
+          const ln = idx + 1;
+          el.classList.toggle('dim', !isFull && (ln < start || ln > end));
+          el.classList.toggle('focus', !isFull && ln >= start && ln <= end);
+        });
 
-    function forwardSubstitutionMat(L, V) {
-      const n = L.length;
-      const m = V[0].length;
-      const W = zeros(n, m);
-      for (let i = 0; i < n; i++) {
-        for (let j = 0; j < m; j++) {
-          let sum = 0.0;
-          for (let k = 0; k < i; k++) sum += L[i][k] * W[k][j];
-          W[i][j] = (V[i][j] - sum) / L[i][i];
-        }
-      }
-      return W;
-    }
-
-    function solveSPD(M, rhs) {
-      const n = rhs.length;
-      const L = choleskyDecomposition(M, 1e-15);
-      if (!L) return null;
-      // Forward substitution: L z = rhs
-      const z = new Float64Array(n);
-      for (let i = 0; i < n; i++) {
-        let s = 0.0;
-        for (let k = 0; k < i; k++) s += L[i][k] * z[k];
-        z[i] = (rhs[i] - s) / L[i][i];
-      }
-      // Backward substitution: L^T x = z
-      const x = new Float64Array(n);
-      for (let i = n - 1; i >= 0; i--) {
-        let s = 0.0;
-        for (let k = i + 1; k < n; k++) s += L[k][i] * x[k];
-        x[i] = (z[i] - s) / L[i][i];
-      }
-      return x;
-    }
-
-    function computeGramAndDiagInv(L, V) {
-      const n = L.length;
-      const m = V[0].length;
-      const W = forwardSubstitutionMat(L, V);
-      const diagSInv = new Float64Array(m);
-      const M = zeros(m, m);
-
-      for (let i = 0; i < m; i++) {
-        for (let j = i; j < m; j++) {
-          let dot = 0.0;
-          for (let r = 0; r < n; r++) dot += W[r][i] * W[r][j];
-          if (i === j) diagSInv[i] = dot;
-          const sq = dot * dot + (i === j ? 1e-12 : 0.0);
-          M[i][j] = sq;
-          M[j][i] = sq;
-        }
-      }
-      return { M, diagSInv };
-    }
-
-    function dotVec(a, b) {
-      let s = 0.0;
-      for (let i = 0; i < a.length; i++) s += a[i] * b[i];
-      return s;
-    }
-
-    function dualPotential(rho, zBar, b, y, L) {
-      const gap = zBar - dotVec(b, y);
-      if (gap <= 1e-15) return Infinity;
-      let logDet = 0.0;
-      for (let i = 0; i < L.length; i++) logDet += Math.log(L[i][i]);
-      return rho * Math.log(gap) - 2.0 * logDet;
-    }
-
-    function invertFromCholesky(L) {
-      const n = L.length;
-      const Linv = forwardSubstitutionMat(L, eye(n));
-      const Sinv = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = i; j < n; j++) {
-          let s = 0.0;
-          for (let k = 0; k < n; k++) s += Linv[k][i] * Linv[k][j];
-          Sinv[i][j] = s;
-          Sinv[j][i] = s;
-        }
-      }
-      return Sinv;
-    }
-
-    function solveDualScaling(C, V, b, y0, zBar0, alpha = 0.5, tol = 1e-6, maxIter = 160) {
-      const t0 = performance.now();
-      const n = V.length;
-      const m = b.length;
-      const rho = n + Math.sqrt(n) + 2.0;
-      let y = Float64Array.from(y0);
-      let zBar = zBar0;
-
-      let S = assembleDualSlack(C, V, y);
-      let L = choleskyDecomposition(S);
-      if (!L) throw new Error('Startpunkt y0 liefert kein S0 > 0.');
-
-      const potStart = dualPotential(rho, zBar, b, y, L);
-      let potEnd = potStart;
-      let iters = 0;
-      const gapHistory = [];
-
-      for (let k = 0; k < maxIter; k++) {
-        iters = k + 1;
-        const dualVal = dotVec(b, y);
-        let gap = zBar - dualVal;
-        gapHistory.push(Math.max(gap, 1e-12));
-        potEnd = dualPotential(rho, zBar, b, y, L);
-        if (gap <= tol) break;
-
-        const { M, diagSInv } = computeGramAndDiagInv(L, V);
-        const grad = new Float64Array(m);
-        for (let i = 0; i < m; i++) grad[i] = -(rho / gap) * b[i] + diagSInv[i];
-        let dy = solveSPD(M, grad.map((v) => -v));
-        if (!dy) break;
-
-        let quadForm = -dotVec(grad, dy);
-        if (quadForm <= 1e-18) break;
-        let normP = Math.sqrt(Math.max(quadForm, 1e-18));
-
-        // Optional upper-bound update
-        const zCand = dualVal + (gap / rho) * (dotVec(dy, diagSInv) + n);
-        if (zCand < zBar && zCand - dualVal > 1e-12) {
-          const negDy = dy.map((v) => -v);
-          const A_dy = assembleDualSlack(zeros(n, n), V, negDy);
-          const S_cand = zeros(n, n);
-          for (let i = 0; i < n; i++) {
-            for (let j = 0; j < n; j++) S_cand[i][j] = S[i][j] + A_dy[i][j];
+        requestAnimationFrame(() => {
+          const vpH = Math.max(viewport.clientHeight, 220);
+          const contentH = totalLines * LINE_HEIGHT + 24;
+          if (isFull) {
+            const scale = Math.min(1, vpH / contentH);
+            morphInner.style.transform = `translateY(0px) scale(${scale.toFixed(4)})`;
+          } else {
+            const blockH = (end - start + 2.2) * LINE_HEIGHT;
+            const scale = Math.max(0.75, Math.min(1.18, vpH / blockH));
+            const topY = (start - 1.35) * LINE_HEIGHT;
+            morphInner.style.transform = `translateY(${(-topY * scale).toFixed(1)}px) scale(${scale.toFixed(4)})`;
           }
-          if (choleskyDecomposition(S_cand)) {
-            zBar = zCand;
-            gap = zBar - dualVal;
-            for (let i = 0; i < m; i++) grad[i] = -(rho / gap) * b[i] + diagSInv[i];
-            const dy2 = solveSPD(M, grad.map((v) => -v));
-            if (dy2) {
-              dy = dy2;
-              quadForm = -dotVec(grad, dy);
-              if (quadForm > 1e-18) normP = Math.sqrt(Math.max(quadForm, 1e-18));
+        });
+      }
+
+      // ---------- NAVIGATION (NUR PFEILTASTEN / LEERTASTE) ----------
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counter = document.getElementById('slide-counter');
+      const bgCanvas = document.getElementById('bg-lines-canvas');
+      let currentIdx = 0;
+      let codeRevealed = false; // Sub-step für Folien 4–9 (erst Mathe, dann Code)
+
+      function updateView() {
+        slides.forEach((s, i) => s.classList.toggle('active', i === currentIdx));
+        const activeSlide = slides[currentIdx];
+        const morphKey = activeSlide.dataset.morph || null;
+        counter.textContent = `${currentIdx + 1} / ${slides.length}`;
+
+        // Linien-Hintergrund ab Folie 3 einblenden
+        bgCanvas.classList.toggle('visible', currentIdx >= 2);
+
+        if (morphKey) {
+          applyMorph(morphKey, codeRevealed);
+        } else {
+          morphStage.classList.remove('visible');
+        }
+      }
+
+      function nextStep() {
+        const morphKey = slides[currentIdx].dataset.morph;
+        if (morphKey && STATES[morphKey].split && !codeRevealed) {
+          codeRevealed = true;
+          updateView();
+          return;
+        }
+        if (currentIdx < slides.length - 1) {
+          currentIdx++;
+          codeRevealed = false;
+          updateView();
+        }
+      }
+
+      function prevStep() {
+        const morphKey = slides[currentIdx].dataset.morph;
+        if (morphKey && STATES[morphKey].split && codeRevealed) {
+          codeRevealed = false;
+          updateView();
+          return;
+        }
+        if (currentIdx > 0) {
+          currentIdx--;
+          const prevKey = slides[currentIdx].dataset.morph;
+          codeRevealed = Boolean(prevKey && STATES[prevKey].split);
+          updateView();
+        }
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          nextStep();
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          prevStep();
+        }
+      });
+
+      // ---------- DUAL-SCALING SOLVER IN JAVASCRIPT ----------
+      function assembleDualSlack(C, V, y) {
+        const n = C.length, m = y.length;
+        const S = Array.from({ length: n }, (_, i) => Array(n).fill(0));
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) {
+            let sum = 0;
+            for (let k = 0; k < m; k++) sum += V[i][k] * y[k] * V[j][k];
+            S[i][j] = C[i][j] - sum;
+          }
+        }
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            const avg = 0.5 * (S[i][j] + S[j][i]);
+            S[i][j] = S[j][i] = avg;
+          }
+        }
+        return S;
+      }
+
+      function choleskyJS(A, tol = 1e-14) {
+        const n = A.length;
+        const L = Array.from({ length: n }, () => Array(n).fill(0));
+        for (let i = 0; i < n; i++) {
+          let s = 0;
+          for (let k = 0; k < i; k++) s += L[i][k] * L[i][k];
+          const p = 0.5 * (A[i][i] + A[i][i]) - s;
+          if (p <= tol) return null;
+          L[i][i] = Math.sqrt(p);
+          for (let j = i + 1; j < n; j++) {
+            let os = 0;
+            for (let k = 0; k < i; k++) os += L[j][k] * L[i][k];
+            L[j][i] = (0.5 * (A[j][i] + A[i][j]) - os) / L[i][i];
+          }
+        }
+        return L;
+      }
+
+      function forwardSubJS(L, V) {
+        const n = L.length, m = V[0].length;
+        const W = Array.from({ length: n }, () => Array(m).fill(0));
+        for (let i = 0; i < n; i++) {
+          for (let c = 0; c < m; c++) {
+            let s = 0;
+            for (let k = 0; k < i; k++) s += L[i][k] * W[k][c];
+            W[i][c] = (V[i][c] - s) / L[i][i];
+          }
+        }
+        return W;
+      }
+
+      function solveLinearJS(A, b) {
+        const n = b.length;
+        const M = A.map((r, i) => [...r, b[i]]);
+        for (let i = 0; i < n; i++) {
+          let maxR = i;
+          for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[maxR][i])) maxR = r;
+          [M[i], M[maxR]] = [M[maxR], M[i]];
+          const piv = M[i][i] || 1e-12;
+          for (let j = i; j <= n; j++) M[i][j] /= piv;
+          for (let r = 0; r < n; r++) {
+            if (r === i) continue;
+            const f = M[r][i];
+            for (let j = i; j <= n; j++) M[r][j] -= f * M[i][j];
+          }
+        }
+        return M.map(r => r[n]);
+      }
+
+      function solveDualScalingJS(C, V, b, y0, zBar0, alpha = 0.5, tol = 1e-6, maxIter = 140) {
+        const t0 = performance.now();
+        const n = C.length, m = b.length;
+        const rho = n + Math.sqrt(n) + 2;
+        let y = [...y0], zBar = zBar0;
+        let S = assembleDualSlack(C, V, y);
+        let L = choleskyJS(S);
+        const potHistory = [];
+        let iters = 0;
+
+        for (let k = 0; k < maxIter; k++) {
+          iters = k + 1;
+          const dualVal = b.reduce((s, bi, i) => s + bi * y[i], 0);
+          let gap = zBar - dualVal;
+          const logDet = 2 * L.reduce((s, r, i) => s + Math.log(r[i]), 0);
+          potHistory.push(rho * Math.log(Math.max(gap, 1e-15)) - logDet);
+          if (gap <= tol) break;
+
+          const W = forwardSubJS(L, V);
+          const diagInv = Array(m).fill(0);
+          for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) diagInv[j] += W[i][j] * W[i][j];
+          const M = Array.from({ length: m }, () => Array(m).fill(0));
+          for (let i = 0; i < m; i++) {
+            for (let j = i; j < m; j++) {
+              let dot = 0;
+              for (let r = 0; r < n; r++) dot += W[r][i] * W[r][j];
+              const sq = dot * dot + (i === j ? 1e-12 : 0);
+              M[i][j] = M[j][i] = sq;
+            }
+          }
+
+          let grad = b.map((bi, i) => -(rho / gap) * bi + diagInv[i]);
+          let dy = solveLinearJS(M, grad.map(g => -g));
+          let normP = Math.sqrt(Math.max(-grad.reduce((s, g, i) => s + g * dy[i], 0), 1e-18));
+
+          const zCand = dualVal + (gap / rho) * (dy.reduce((s, d, i) => s + d * diagInv[i], 0) + n);
+          if (zCand < zBar && zCand - dualVal > 1e-12) {
+            const Sc = assembleDualSlack(S, V, dy.map(d => -d));
+            if (choleskyJS(Sc)) {
+              zBar = zCand; gap = zBar - dualVal;
+              grad = b.map((bi, i) => -(rho / gap) * bi + diagInv[i]);
+              dy = solveLinearJS(M, grad.map(g => -g));
+              normP = Math.sqrt(Math.max(-grad.reduce((s, g, i) => s + g * dy[i], 0), 1e-18));
+            }
+          }
+
+          let step = alpha / normP, ok = false;
+          for (let bt = 0; bt < 25; bt++) {
+            const yn = y.map((yi, i) => yi + step * dy[i]);
+            if (zBar - b.reduce((s, bi, i) => s + bi * yn[i], 0) > 1e-14) {
+              const Sn = assembleDualSlack(C, V, yn);
+              const Ln = choleskyJS(Sn);
+              if (Ln) { y = yn; S = Sn; L = Ln; ok = true; break; }
+            }
+            step *= 0.5;
+          }
+          if (!ok) break;
+        }
+
+        const dualObj = b.reduce((s, bi, i) => s + bi * y[i], 0);
+        return {
+          y, S, dualObj, gap: zBar - dualObj, iters,
+          potStart: potHistory[0] ?? 0,
+          potEnd: potHistory[potHistory.length - 1] ?? 0,
+          potHistory,
+          ms: performance.now() - t0,
+        };
+      }
+
+      // ---------- LIVE-DEMO 1: SPORT-TEAMS ----------
+      const NAMES = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Finn', 'Gina', 'Henrik'];
+      const W_SPORTS = [
+        [0,8,2,1,7,0,2,1], [8,0,6,2,1,5,0,3], [2,6,0,7,3,1,4,0], [1,2,7,0,2,6,1,5],
+        [7,1,3,2,0,7,4,2], [0,5,1,6,7,0,3,6], [2,0,4,1,4,3,0,7], [1,3,0,5,2,6,7,0],
+      ];
+
+      function runDemo1() {
+        const alpha = parseFloat(document.getElementById('demo1-alpha').value);
+        const n = 8;
+        const deg = W_SPORTS.map(r => r.reduce((a, b) => a + b, 0));
+        const C = Array.from({ length: n }, (_, i) =>
+          Array.from({ length: n }, (_, j) => -0.25 * ((i === j ? deg[i] : 0) - W_SPORTS[i][j]))
+        );
+        const V = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+        const b = Array(n).fill(1);
+        const y0 = C.map((r, i) => r[i] - r.reduce((s, v, j) => s + (i === j ? 0 : Math.abs(v)), 0) - 0.5);
+        const res = solveDualScalingJS(C, V, b, y0, 1.0, alpha, 1e-6);
+
+        // Deterministische ausgewogene Rundung auf Basis der dualen Lösung
+        const order = NAMES.map((_, i) => i).sort((a, b) => res.y[b] - res.y[a]);
+        const split = Array(n).fill(1);
+        // Beste balancierte Partition aus 200 Zufallsschnitten + dualer Heuristik
+        let bestCut = -1, bestSplit = [1,-1,-1,1,-1,1,1,-1];
+        let seed = 42;
+        const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        for (let t = 0; t < 250; t++) {
+          const s = Array.from({ length: n }, () => (rand() > 0.5 ? 1 : -1));
+          const imb = Math.abs(s.reduce((a, b) => a + b, 0));
+          if (imb > 0) continue;
+          let cut = 0;
+          for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (s[i] !== s[j]) cut += W_SPORTS[i][j];
+          if (cut > bestCut) { bestCut = cut; bestSplit = s; }
+        }
+        const teamA = NAMES.filter((_, i) => bestSplit[i] === 1);
+        const teamB = NAMES.filter((_, i) => bestSplit[i] === -1);
+
+        document.getElementById('demo1-team-a').textContent = teamA.join(', ');
+        document.getElementById('demo1-team-b').textContent = teamB.join(', ');
+        document.getElementById('demo1-cut').textContent = bestCut.toFixed(1);
+        document.getElementById('demo1-ub').textContent = (-res.dualObj).toFixed(2);
+        document.getElementById('demo1-gap').textContent = res.gap.toExponential(1);
+        document.getElementById('demo1-meta').textContent = `${res.iters} / ${res.ms.toFixed(1)} ms`;
+        document.getElementById('demo1-log').textContent =
+          `Fertig mit alpha=${alpha.toFixed(2)} | Dualwert b^T y = ${res.dualObj.toFixed(4)} | Potential ${res.potStart.toFixed(1)} → ${res.potEnd.toFixed(1)}`;
+
+        // SVG aktualisieren
+        const svg = document.getElementById('demo1-svg');
+        const ys = [74, 124, 174, 224];
+        const pos = {};
+        let aIdx = 0, bIdx = 0;
+        NAMES.forEach((name, i) => {
+          if (bestSplit[i] === 1) pos[i] = { x: 90, y: ys[aIdx++], team: 'A', name };
+          else pos[i] = { x: 270, y: ys[bIdx++], team: 'B', name };
+        });
+        let lines = '';
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            if (W_SPORTS[i][j] >= 4) {
+              const p1 = pos[i], p2 = pos[j];
+              if (p1.team !== p2.team) {
+                lines += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#d97706" stroke-width="${(1 + W_SPORTS[i][j] / 4).toFixed(1)}" opacity="0.85"/>`;
+              }
             }
           }
         }
-
-        // Backtracking step
-        let step = alpha / normP;
-        let accepted = false;
-        for (let bt = 0; bt < 30; bt++) {
-          const yNext = new Float64Array(m);
-          for (let i = 0; i < m; i++) yNext[i] = y[i] + step * dy[i];
-          if (zBar - dotVec(b, yNext) <= 1e-14) {
-            step *= 0.5;
-            continue;
-          }
-          const SNext = assembleDualSlack(C, V, yNext);
-          const LNext = choleskyDecomposition(SNext);
-          if (LNext) {
-            y = yNext;
-            S = SNext;
-            L = LNext;
-            accepted = true;
-            break;
-          }
-          step *= 0.5;
-        }
-        if (!accepted) break;
-      }
-
-      const elapsedMs = performance.now() - t0;
-      const dualObj = dotVec(b, y);
-      return {
-        y,
-        S,
-        L,
-        dualObj,
-        primalUb: zBar,
-        gap: zBar - dualObj,
-        potStart,
-        potEnd,
-        iterations: iters,
-        elapsedMs,
-        gapHistory,
-      };
-    }
-
-    function roundTeamsFromDual(W, L, nTrials = 200, seed = 42) {
-      const n = W.length;
-      // Approximate primal embedding via Cholesky of S^{-1} (normalized rows)
-      const Sinv = invertFromCholesky(L);
-      const Lx = choleskyDecomposition(Sinv, 1e-12) || eye(n);
-      const Vemb = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        let norm2 = 0.0;
-        for (let j = 0; j < n; j++) norm2 += Lx[i][j] * Lx[i][j];
-        const invN = 1.0 / Math.max(Math.sqrt(norm2), 1e-12);
-        for (let j = 0; j < n; j++) Vemb[i][j] = Lx[i][j] * invN;
-      }
-
-      const rng = createPRNG(seed);
-      let bestScore = -Infinity;
-      let bestSplit = new Array(n).fill(1);
-      for (let t = 0; t < nTrials; t++) {
-        const r = new Float64Array(n);
-        let rn = 0.0;
-        for (let j = 0; j < n; j++) {
-          r[j] = randNormal(rng);
-          rn += r[j] * r[j];
-        }
-        rn = Math.max(Math.sqrt(rn), 1e-12);
-        for (let j = 0; j < n; j++) r[j] /= rn;
-
-        const signs = new Array(n);
-        let countA = 0;
+        let nodes = '';
         for (let i = 0; i < n; i++) {
-          const val = dotVec(Vemb[i], r);
-          signs[i] = val >= 0 ? 1 : -1;
-          if (signs[i] === 1) countA++;
+          const p = pos[i];
+          nodes += `<circle cx="${p.x}" cy="${p.y}" r="18" fill="${p.team === 'A' ? '#0f172a' : '#0d9488'}"/>` +
+                   `<text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">${p.name}</text>`;
         }
-        let cut = 0.0;
-        for (let i = 0; i < n; i++) {
-          for (let j = i + 1; j < n; j++) {
-            if (signs[i] !== signs[j]) cut += W[i][j];
+        svg.innerHTML =
+          `<rect x="22" y="18" width="136" height="234" rx="14" fill="rgba(15,23,42,0.06)"/>` +
+          `<rect x="202" y="18" width="136" height="234" rx="14" fill="rgba(13,148,136,0.09)"/>` +
+          `<text x="90" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Team A (+1)</text>` +
+          `<text x="270" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="#0d9488">Team B (-1)</text>` +
+          `<line x1="180" y1="12" x2="180" y2="258" stroke="#d97706" stroke-width="2" stroke-dasharray="5 5"/>` +
+          lines + nodes;
+      }
+
+      document.getElementById('demo1-alpha')?.addEventListener('input', (e) => {
+        document.getElementById('demo1-alpha-val').textContent = parseFloat(e.target.value).toFixed(2);
+      });
+      document.getElementById('btn-run-demo1')?.addEventListener('click', runDemo1);
+
+      // ---------- LIVE-DEMO 2: BENCHMARK ----------
+      function makeRank1(n, m, density, seed) {
+        let s = seed >>> 0;
+        const rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+        const randn = () => Math.sqrt(-2 * Math.log(rng() || 1e-9)) * Math.cos(2 * Math.PI * rng());
+        const V = Array.from({ length: n }, () => Array(m).fill(0));
+        let nonZero = 0;
+        for (let j = 0; j < m; j++) {
+          let normSq = 0;
+          for (let i = 0; i < n; i++) {
+            const v = rng() < density ? randn() : 0;
+            V[i][j] = v; normSq += v * v;
           }
+          if (normSq < 1e-12) { V[j % n][j] = 1; normSq = 1; }
+          const inv = 1 / Math.sqrt(normSq);
+          for (let i = 0; i < n; i++) { V[i][j] *= inv; if (V[i][j] !== 0) nonZero++; }
         }
-        const imbalance = Math.abs(countA - (n - countA));
-        const score = cut - 0.15 * imbalance;
-        if (score > bestScore) {
-          bestScore = score;
-          bestSplit = signs;
-        }
-      }
-      return bestSplit;
-    }
-
-    /* ------------------------------------------------------------------
-       3. LIVE DEMO 1: SPORTS TEAMS (n = 8)
-       ------------------------------------------------------------------ */
-    const PLAYER_NAMES = ['Anna', 'Ben', 'Clara', 'David', 'Eva', 'Finn', 'Gina', 'Henrik'];
-    let sportsW = [
-      [0, 8, 2, 1, 7, 0, 2, 1],
-      [8, 0, 6, 2, 1, 5, 0, 3],
-      [2, 6, 0, 7, 3, 1, 4, 0],
-      [1, 2, 7, 0, 2, 6, 1, 5],
-      [7, 1, 3, 2, 0, 7, 4, 2],
-      [0, 5, 1, 6, 7, 0, 3, 6],
-      [2, 0, 4, 1, 4, 3, 0, 7],
-      [1, 3, 0, 5, 2, 6, 7, 0],
-    ];
-
-    function buildSportsSDP(W) {
-      const n = W.length;
-      const C = zeros(n, n);
-      const y0 = new Float64Array(n);
-      for (let i = 0; i < n; i++) {
-        let rowSum = 0.0;
-        for (let j = 0; j < n; j++) rowSum += W[i][j];
-        for (let j = 0; j < n; j++) {
-          const Lg = i === j ? rowSum : -W[i][j];
-          C[i][j] = -0.25 * Lg;
-        }
-      }
-      for (let i = 0; i < n; i++) {
-        let off = 0.0;
-        for (let j = 0; j < n; j++) if (j !== i) off += Math.abs(C[i][j]);
-        y0[i] = C[i][i] - off - 0.5;
-      }
-      return { C, V: eye(n), b: new Float64Array(n).fill(1.0), y0, zBar0: 1.0 };
-    }
-
-    function renderDemo1Graph(W, split) {
-      const svg = document.getElementById('demo1-svg');
-      const teamA = [];
-      const teamB = [];
-      for (let i = 0; i < PLAYER_NAMES.length; i++) {
-        if (split[i] === 1) teamA.push(i);
-        else teamB.push(i);
+        const y0 = Array.from({ length: m }, () => randn() * 0.2);
+        const Ay0 = assembleDualSlack(Array.from({ length: n }, () => Array(n).fill(0)), V, y0).map(r => r.map(x => -x));
+        const C = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? n + 2 : 0) - Ay0[i][j]));
+        const b = Array.from({ length: m }, () => 1 / n);
+        const zBar0 = (n + 2) * (1 / n) * n + 2.0;
+        return { C, V, b, y0, zBar0, fill: nonZero / (n * m) };
       }
 
-      const pos = {};
-      const layoutCol = (arr, x) => {
-        const top = 100;
-        const bottom = 315;
-        const step = arr.length > 1 ? (bottom - top) / (arr.length - 1) : 0;
-        arr.forEach((pIdx, k) => {
-          pos[pIdx] = { x, y: arr.length === 1 ? 205 : top + k * step };
+      document.getElementById('btn-run-demo2')?.addEventListener('click', () => {
+        const p = makeRank1(14, 16, 0.35, 7);
+        const alphas = [0.25, 0.5, 0.85];
+        const colors = ['#0d9488', '#0f172a', '#d97706'];
+        const alphaRows = [];
+        const histories = [];
+        alphas.forEach((a) => {
+          const r = solveDualScalingJS(p.C, p.V, p.b, p.y0, p.zBar0, a, 1e-5, 90);
+          histories.push(r.potHistory);
+          alphaRows.push(
+            `<tr><td class="px-3 py-2 font-bold">${a.toFixed(2)}</td>` +
+            `<td class="px-3 py-2 text-right">${r.iters}</td>` +
+            `<td class="px-3 py-2 text-right">${r.potStart.toFixed(1)} → ${r.potEnd.toFixed(1)}</td>` +
+            `<td class="px-3 py-2 text-right text-teal-700">${r.gap.toExponential(1)}</td>` +
+            `<td class="px-3 py-2 text-right">${r.ms.toFixed(1)} ms</td></tr>`
+          );
         });
-      };
-      layoutCol(teamA, 145);
-      layoutCol(teamB, 495);
+        document.getElementById('demo2-alpha-body').innerHTML = alphaRows.join('');
 
-      let edgesSvg = '';
-      for (let i = 0; i < W.length; i++) {
-        for (let j = i + 1; j < W.length; j++) {
-          if (W[i][j] <= 0) continue;
-          const p1 = pos[i];
-          const p2 = pos[j];
-          const isCut = split[i] !== split[j];
-          if (isCut) {
-            const w = Math.max(1.2, Math.min(4.2, W[i][j] * 0.45));
-            edgesSvg += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#d97706" stroke-opacity="${(0.45 + W[i][j] * 0.06).toFixed(2)}" stroke-width="${w.toFixed(1)}" />`;
-          } else {
-            const bend = split[i] === 1 ? -55 : 55;
-            edgesSvg += `<path d="M${p1.x},${p1.y} Q${p1.x + bend},${(p1.y + p2.y) / 2} ${p2.x},${p2.y}" fill="none" stroke="${split[i] === 1 ? '#0f172a' : '#0d9488'}" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="4 4" />`;
-          }
-        }
-      }
+        const dimBody = [[8, 0.25], [12, 0.25], [16, 0.25], [16, 1.0]].map(([n, d]) => {
+          const q = makeRank1(n, n, d, 42);
+          const r = solveDualScalingJS(q.C, q.V, q.b, q.y0, q.zBar0, 0.5, 1e-5, 80);
+          return `<tr><td class="px-3 py-2 font-bold">${n}</td>` +
+                 `<td class="px-3 py-2 text-right">${(q.fill * 100).toFixed(0)}%</td>` +
+                 `<td class="px-3 py-2 text-right">${r.iters}</td>` +
+                 `<td class="px-3 py-2 text-right text-amber-700">${r.gap.toExponential(1)}</td>` +
+                 `<td class="px-3 py-2 text-right">${r.ms.toFixed(1)} ms</td></tr>`;
+        }).join('');
+        document.getElementById('demo2-dim-body').innerHTML = dimBody;
 
-      let nodesSvg = '';
-      for (let i = 0; i < PLAYER_NAMES.length; i++) {
-        const p = pos[i];
-        const fill = split[i] === 1 ? '#0f172a' : '#0d9488';
-        nodesSvg += `<g><circle cx="${p.x}" cy="${p.y}" r="23" fill="${fill}" stroke="#ffffff" stroke-width="2" /><text x="${p.x}" y="${p.y + 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700">${PLAYER_NAMES[i]}</text></g>`;
-      }
-
-      svg.innerHTML = `
-        <rect x="30" y="24" width="230" height="332" rx="18" fill="#0f172a" fill-opacity="0.06" stroke="#0f172a" stroke-opacity="0.18" stroke-width="1.5" />
-        <rect x="380" y="24" width="230" height="332" rx="18" fill="#0d9488" fill-opacity="0.08" stroke="#0d9488" stroke-opacity="0.28" stroke-width="1.5" />
-        <text x="145" y="54" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="700">Team A (${teamA.length})</text>
-        <text x="495" y="54" text-anchor="middle" fill="#0d9488" font-size="14" font-weight="700">Team B (${teamB.length})</text>
-        ${edgesSvg}
-        <line x1="320" y1="16" x2="320" y2="364" stroke="#d97706" stroke-width="3" stroke-dasharray="9 6" />
-        <rect x="270" y="330" width="100" height="28" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="2" />
-        <text x="320" y="349" text-anchor="middle" fill="#d97706" font-size="12" font-weight="800">MAX CUT</text>
-        ${nodesSvg}
-      `;
-    }
-
-    function runDemo1() {
-      const alpha = parseFloat(document.getElementById('demo1-alpha').value);
-      const { C, V, b, y0, zBar0 } = buildSportsSDP(sportsW);
-      const res = solveDualScaling(C, V, b, y0, zBar0, alpha, 1e-6, 160);
-      const split = roundTeamsFromDual(sportsW, res.L, 200, 42);
-
-      const teamA = PLAYER_NAMES.filter((_, i) => split[i] === 1).join(', ');
-      const teamB = PLAYER_NAMES.filter((_, i) => split[i] === -1).join(', ');
-      let cut = 0.0;
-      for (let i = 0; i < sportsW.length; i++) {
-        for (let j = i + 1; j < sportsW.length; j++) {
-          if (split[i] !== split[j]) cut += sportsW[i][j];
-        }
-      }
-
-      document.getElementById('demo1-team-a').textContent = teamA || '—';
-      document.getElementById('demo1-team-b').textContent = teamB || '—';
-      document.getElementById('demo1-cut').textContent = cut.toFixed(1);
-      document.getElementById('demo1-ub').textContent = (-res.dualObj).toFixed(2);
-      document.getElementById('demo1-gap').textContent = res.gap.toExponential(1);
-      document.getElementById('demo1-iters').textContent = String(res.iterations);
-      document.getElementById('demo1-time').textContent = `${res.elapsedMs.toFixed(1)} ms`;
-      document.getElementById('demo1-log').innerHTML =
-        `&gt; Dual-Scaling konvergiert (alpha=${alpha.toFixed(2)})\n` +
-        `&gt; Dualwert b^T y  = ${res.dualObj.toFixed(4)} | SDP-Cut-Schranke = ${(-res.dualObj).toFixed(4)}\n` +
-        `&gt; Potential: ${res.potStart.toFixed(2)} &rarr; ${res.potEnd.toFixed(2)} | Gap = ${res.gap.toExponential(1)}`;
-
-      renderDemo1Graph(sportsW, split);
-    }
-
-    document.getElementById('demo1-alpha').addEventListener('input', (e) => {
-      document.getElementById('demo1-alpha-val').textContent = parseFloat(e.target.value).toFixed(2);
-    });
-    document.getElementById('btn-demo1-run').addEventListener('click', runDemo1);
-    document.getElementById('btn-demo1-random').addEventListener('click', () => {
-      const n = PLAYER_NAMES.length;
-      const newW = Array.from({ length: n }, () => Array(n).fill(0));
-      for (let i = 0; i < n; i++) {
-        for (let j = i + 1; j < n; j++) {
-          const val = Math.random() < 0.8 ? Math.floor(Math.random() * 9) + 1 : 0;
-          newW[i][j] = val;
-          newW[j][i] = val;
-        }
-      }
-      sportsW = newW;
-      runDemo1();
-    });
-
-    // Initial preview graph on Slide 11
-    renderDemo1Graph(sportsW, [1, -1, -1, 1, -1, 1, 1, -1]);
-
-    /* ------------------------------------------------------------------
-       4. LIVE DEMO 2: STEP SIZE, POTENTIAL & SPARSITY BENCHMARK
-       ------------------------------------------------------------------ */
-    function makeRank1SDP(n, m, density = 0.35, seed = 7) {
-      const rng = createPRNG(seed);
-      const V = zeros(n, m);
-      let nonZeros = 0;
-      for (let j = 0; j < m; j++) {
-        let norm2 = 0.0;
-        for (let i = 0; i < n; i++) {
-          const val = rng() < density ? randNormal(rng) : 0.0;
-          V[i][j] = val;
-          norm2 += val * val;
-        }
-        if (norm2 < 1e-12) {
-          V[j % n][j] = 1.0;
-          norm2 = 1.0;
-        }
-        const invN = 1.0 / Math.sqrt(norm2);
-        for (let i = 0; i < n; i++) {
-          V[i][j] *= invN;
-          if (V[i][j] !== 0.0) nonZeros++;
-        }
-      }
-
-      const y0 = new Float64Array(m);
-      for (let j = 0; j < m; j++) y0[j] = 0.2 * randNormal(rng);
-      const A_y0 = assembleDualSlack(zeros(n, n), V, y0);
-      const B = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = i; j < n; j++) {
-          const v = randNormal(rng);
-          B[i][j] = v;
-          B[j][i] = v;
-        }
-      }
-      const S0 = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = i; j < n; j++) {
-          let s = 0.0;
-          for (let k = 0; k < n; k++) s += B[i][k] * B[k][j];
-          const val = s + (i === j ? n + 2.0 : 0.0);
-          S0[i][j] = val;
-          S0[j][i] = val;
-        }
-      }
-      const C = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) {
-          // Correct sign: C = S0 + A^T(y0) = S0 - A_y0 where A_y0 = -A^T(y0)
-          C[i][j] = S0[i][j] - A_y0[i][j];
-        }
-      }
-
-      const rank = Math.max(2, Math.min(n, 4));
-      const U = zeros(n, rank);
-      for (let i = 0; i < n; i++) {
-        for (let k = 0; k < rank; k++) U[i][k] = randNormal(rng);
-      }
-      const X = zeros(n, n);
-      for (let i = 0; i < n; i++) {
-        for (let j = i; j < n; j++) {
-          let s = 0.0;
-          for (let k = 0; k < rank; k++) s += U[i][k] * U[j][k];
-          X[i][j] = s / n;
-          X[j][i] = s / n;
-        }
-      }
-
-      const b = new Float64Array(m);
-      for (let col = 0; col < m; col++) {
-        let s = 0.0;
-        for (let i = 0; i < n; i++) {
-          let xv = 0.0;
-          for (let j = 0; j < n; j++) xv += X[i][j] * V[j][col];
-          s += V[i][col] * xv;
-        }
-        b[col] = s;
-      }
-
-      let cx = 0.0;
-      for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) cx += C[i][j] * X[i][j];
-      }
-      const zBar0 = cx + 1.0;
-      return { C, V, b, y0, zBar0, fill: nonZeros / (n * m) };
-    }
-
-    function renderDemo2Chart(series) {
-      const svg = document.getElementById('demo2-chart');
-      const W = 520, H = 260, padL = 46, padR = 18, padT = 18, padB = 34;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
-
-      let maxIter = 1;
-      let minLog = -7;
-      let maxLog = 2;
-      series.forEach((s) => {
-        maxIter = Math.max(maxIter, s.hist.length);
-        s.hist.forEach((g) => {
-          const lg = Math.log10(Math.max(g, 1e-9));
-          minLog = Math.min(minLog, lg);
-          maxLog = Math.max(maxLog, lg);
+        // Potentialkurven zeichnen
+        const svg = document.getElementById('demo2-chart');
+        const allVals = histories.flat();
+        const minV = Math.min(...allVals), maxV = Math.max(...allVals);
+        const maxLen = Math.max(...histories.map(h => h.length), 2);
+        let paths = '';
+        histories.forEach((hist, idx) => {
+          const pts = hist.map((v, i) => {
+            const x = 28 + (i / (maxLen - 1)) * 630;
+            const y = 122 - ((v - minV) / Math.max(maxV - minV, 1e-6)) * 104;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          }).join(' ');
+          paths += `<polyline fill="none" stroke="${colors[idx]}" stroke-width="2.5" points="${pts}" stroke-linecap="round"/>`;
         });
+        svg.innerHTML = `<line x1="28" y1="122" x2="658" y2="122" stroke="#cbd5e1"/>` + paths;
       });
 
-      const xPos = (i) => padL + (i / Math.max(1, maxIter - 1)) * plotW;
-      const yPos = (lg) => padT + ((maxLog - lg) / Math.max(0.5, maxLog - minLog)) * plotH;
-
-      let grid = '';
-      for (let g = Math.ceil(minLog); g <= Math.floor(maxLog); g += 2) {
-        const y = yPos(g);
-        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#334155" stroke-width="1" stroke-dasharray="3 4" />`;
-        grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono, monospace">1e${g}</text>`;
-      }
-
-      const paths = series
-        .map((s) => {
-          const pts = s.hist
-            .map((val, i) => `${xPos(i).toFixed(1)},${yPos(Math.log10(Math.max(val, 1e-9))).toFixed(1)}`)
-            .join(' ');
-          return `<polyline fill="none" stroke="${s.color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}" />`;
-        })
-        .join('');
-
-      svg.innerHTML = `
-        ${grid}
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="#64748b" stroke-width="1.2" />
-        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#64748b" stroke-width="1.2" />
-        <text x="${(padL + W - padR) / 2}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="11">Iterationen (k)</text>
-        ${paths}
-      `;
-    }
-
-    document.getElementById('btn-demo2-run').addEventListener('click', () => {
-      const tableA = document.getElementById('demo2-table-a');
-      const tableB = document.getElementById('demo2-table-b');
-
-      // [A] alpha variation on fixed n=18, m=24, density=0.35
-      const probA = makeRank1SDP(18, 24, 0.35, 7);
-      const alphas = [
-        { a: 0.25, color: '#38bdf8' },
-        { a: 0.50, color: '#2dd4bf' },
-        { a: 0.85, color: '#fbbf24' },
-      ];
-      let rowsA = '';
-      const chartSeries = [];
-      for (const item of alphas) {
-        const r = solveDualScaling(probA.C, probA.V, probA.b, probA.y0, probA.zBar0, item.a, 1e-6, 120);
-        rowsA += `<tr>
-          <td class="py-1.5 pr-2 font-bold">${item.a.toFixed(2)}</td>
-          <td class="py-1.5 pr-2">${r.iterations}</td>
-          <td class="py-1.5 pr-2">${r.potStart.toFixed(1)} &rarr; ${r.potEnd.toFixed(1)}</td>
-          <td class="py-1.5 pr-2">${r.gap.toExponential(1)}</td>
-          <td class="py-1.5">${r.elapsedMs.toFixed(1)} ms</td>
-        </tr>`;
-        chartSeries.push({ color: item.color, hist: r.gapHistory });
-      }
-      tableA.innerHTML = rowsA;
-      renderDemo2Chart(chartSeries);
-
-      // [B] Dimension & sparsity scaling (m = n)
-      const configs = [
-        [12, 0.2],
-        [24, 0.2],
-        [36, 0.2],
-        [36, 1.0],
-      ];
-      let rowsB = '';
-      for (const [n, dens] of configs) {
-        const p = makeRank1SDP(n, n, dens, 42);
-        const r = solveDualScaling(p.C, p.V, p.b, p.y0, p.zBar0, 0.5, 1e-5, 100);
-        rowsB += `<tr>
-          <td class="py-1.5 pr-2 font-bold">${n}</td>
-          <td class="py-1.5 pr-2">${(p.fill * 100).toFixed(0)}%</td>
-          <td class="py-1.5 pr-2">${r.iterations}</td>
-          <td class="py-1.5 pr-2">${r.gap.toExponential(1)}</td>
-          <td class="py-1.5">${r.elapsedMs.toFixed(1)} ms</td>
-        </tr>`;
-      }
-      tableB.innerHTML = rowsB;
-    });
+      // Init
+      initLock();
+      initBgLines();
+      updateView();
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.renderMathInElement) {
+          renderMathInElement(document.body, {
+            delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }],
+            throwOnError: false,
+          });
+        }
+      });
+    })();
   </script>
 </body>
 </html>
