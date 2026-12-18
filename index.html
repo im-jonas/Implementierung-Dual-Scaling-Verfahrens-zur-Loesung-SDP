@@ -118,10 +118,44 @@
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 0.75rem;
-      padding: 0.9rem 1.15rem;
+      padding: 1rem 1.25rem;
+      font-size: 1.08rem;
+      line-height: 1.55;
     }
-    .katex { font-size: 1.12em; }
+    .katex { font-size: 1.22em; }
     .katex-display { margin: 0.45em 0 !important; }
+
+    /* Größere Leseschrift für alle Inhalte außer Überschriften & Code */
+    .slide p,
+    .slide li,
+    .slide table,
+    #morph-math-panel p,
+    #morph-math-panel li {
+      font-size: 1.08rem !important;
+      line-height: 1.55 !important;
+    }
+    .slide p.text-xs,
+    .slide li.text-xs,
+    #morph-math-panel p.text-xs {
+      font-size: 0.95rem !important;
+    }
+    .slide .math-card p,
+    #morph-math-panel .math-card p {
+      font-size: 1.06rem !important;
+    }
+    /* Code & Konsolenausgaben unverändert lassen */
+    .slide pre,
+    .slide code,
+    .slide .font-mono,
+    #morph-code-canvas {
+      font-size: inherit;
+    }
+    .slide pre {
+      font-size: 0.875rem !important;
+    }
+    #morph-code-canvas {
+      font-size: 13px !important;
+    }
 
     /* Python syntax colors */
     .py-kw { color: #ff7b72; font-weight: 600; }
