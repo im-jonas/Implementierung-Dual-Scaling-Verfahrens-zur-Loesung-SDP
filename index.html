@@ -936,6 +936,8 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
       const bgCanvas = document.getElementById('bg-lines-canvas');
       let currentIdx = 0;
       let codeRevealed = false; // Sub-step für Folien 4–9 (erst Mathe, dann Code)
+      let demo1Ran = false;
+      let demo2Ran = false;
 
       function updateView() {
         slides.forEach((s, i) => s.classList.toggle('active', i === currentIdx));
@@ -954,12 +956,29 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
       }
 
       function nextStep() {
-        const morphKey = slides[currentIdx].dataset.morph;
+        const activeSlide = slides[currentIdx];
+        const morphKey = activeSlide.dataset.morph;
+        const slideNum = activeSlide.dataset.slide;
+
+        // Auf Morph-Folien erst Mathe zeigen, dann Code einblenden
         if (morphKey && STATES[morphKey].split && !codeRevealed) {
           codeRevealed = true;
           updateView();
           return;
         }
+
+        // Auf Testfall 1 beim ersten Weiterklicken / Pfeil-Rechts Demo ausführen
+        if (slideNum === '11' && !demo1Ran) {
+          runDemo1();
+          return;
+        }
+
+        // Auf Testfall 2 beim ersten Weiterklicken / Pfeil-Rechts Benchmark ausführen
+        if (slideNum === '12' && !demo2Ran) {
+          runDemo2();
+          return;
+        }
+
         if (currentIdx < slides.length - 1) {
           currentIdx++;
           codeRevealed = false;
@@ -992,6 +1011,18 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
           e.preventDefault();
           prevStep();
         }
+      });
+
+      // Weiterklicken auf der gesamten Präsentation (außer auf Buttons/Inputs/Lock-Screen)
+      document.addEventListener('click', (e) => {
+        const lockScreen = document.getElementById('lock-screen');
+        if (lockScreen && lockScreen.style.display !== 'none' && !lockScreen.classList.contains('unlocked')) {
+          return;
+        }
+        if (e.target.closest('button, input, textarea, select, a, label')) {
+          return;
+        }
+        nextStep();
       });
 
       // ---------- DUAL-SCALING SOLVER IN JAVASCRIPT ----------
@@ -1140,6 +1171,7 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
       ];
 
       function runDemo1() {
+        demo1Ran = true;
         const alpha = parseFloat(document.getElementById('demo1-alpha').value);
         const n = 8;
         const deg = W_SPORTS.map(r => r.reduce((a, b) => a + b, 0));
@@ -1243,7 +1275,8 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
         return { C, V, b, y0, zBar0, fill: nonZero / (n * m) };
       }
 
-      document.getElementById('btn-run-demo2')?.addEventListener('click', () => {
+      function runDemo2() {
+        demo2Ran = true;
         const p = makeRank1(14, 16, 0.35, 7);
         const alphas = [0.25, 0.5, 0.85];
         const colors = ['#0d9488', '#0f172a', '#d97706'];
@@ -1288,7 +1321,9 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
           paths += `<polyline fill="none" stroke="${colors[idx]}" stroke-width="2.5" points="${pts}" stroke-linecap="round"/>`;
         });
         svg.innerHTML = `<line x1="28" y1="122" x2="658" y2="122" stroke="#cbd5e1"/>` + paths;
-      });
+      }
+
+      document.getElementById('btn-run-demo2')?.addEventListener('click', runDemo2);
 
       // Init
       initLock();
