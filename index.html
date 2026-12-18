@@ -75,8 +75,23 @@
       pointer-events: auto;
       transform: translateY(0);
     }
+    .slide[data-slide="2"],
+    .slide[data-slide="3"],
+    .slide[data-slide="4"],
+    .slide[data-slide="5"],
+    .slide[data-slide="6"] {
+      justify-content: flex-start;
+      padding-top: 2.25rem;
+    }
     @media (max-width: 768px) {
       .slide { padding: 1.25rem; }
+      .slide[data-slide="2"],
+      .slide[data-slide="3"],
+      .slide[data-slide="4"],
+      .slide[data-slide="5"],
+      .slide[data-slide="6"] {
+        padding-top: 1.5rem;
+      }
     }
 
     /* Klassische LaTeX-Beamer-Titelfolie */
@@ -180,9 +195,8 @@
     }
     #morph-stage:not(.zoomed) #morph-code-wrap {
       flex: 0 1 auto;
-      width: fit-content;
-      min-width: min(92vw, 760px);
-      max-width: min(95vw, 900px);
+      width: min(92vw, 880px);
+      max-width: 95vw;
       margin: 0 auto;
     }
     #morph-stage.zoomed.code-hidden #morph-code-wrap {
@@ -330,6 +344,7 @@
     <section class="slide bg-white" data-slide="2">
       <div class="w-full mx-auto space-y-5">
         <div class="border-b-2 border-navy pb-2">
+          <span class="block text-xs font-bold uppercase tracking-wider text-teal-700">Motivation</span>
           <h2 class="text-2xl sm:text-3xl font-bold text-navy">Motivation: Optimale Aufteilung in zwei Sport-Teams</h2>
         </div>
 
@@ -1088,8 +1103,9 @@ def solve_dual_scaling(C, V, b, y0, z_bar0, rho=None, alpha=0.5, tol=1e-6, max_i
           morphRangeLabel.textContent = cfg.label;
           lineEls.forEach(el => el.classList.remove('dim', 'focus'));
           const totalH = pyLines.length * lineH + 22;
-          const s = Math.min(1, vpH / totalH);
-          const scaledW = morphInner.scrollWidth * s;
+          const innerW = morphInner.scrollWidth || 680;
+          const s = Math.min(1, vpH / totalH, (vpW - 24) / innerW);
+          const scaledW = innerW * s;
           const leftX = Math.max(0, (vpW - scaledW) / 2);
           morphInner.style.transform = `translate(${leftX.toFixed(1)}px, 0px) scale(${s.toFixed(4)})`;
           return;
